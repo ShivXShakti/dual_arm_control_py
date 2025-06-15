@@ -2,7 +2,7 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray
 import math
-from dual_arm_control_py.traj_generator_ik_with_nullspaceconstraints_left import TrajectoryGenerator
+from dual_arm_control_py.traj_generator_ik_with_nullspaceconstraints import TrajectoryGenerator
 #from dual_arm_control_py.traj_generator_ik import TrajectoryGenerator
 from sensor_msgs.msg import JointState
 import numpy as np
@@ -44,6 +44,7 @@ class PositionCommander(Node):
         if self.ordered_positions is None:
             return
         msg = Float64MultiArray()
+        #joints = self.obj.get_joints(self.t_counter, [self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6]], self.obj.dh_l)
         joints = self.obj.get_joints(self.t_counter, [self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], self.obj.dh_l)
         msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], 0.0, 0.0]
         self.t_counter += 1/self.sampling_frequency

@@ -36,9 +36,9 @@ class TrajectoryGenerator():
                                  [0, 0, 0, 1]]) if T_init is None else T_init
         
         ## tested
-        self.T_final = np.array([[0, 0, 1, l4+l5], 
-                                 [0, -1, 0, -0.4], 
-                                 [1, 0, 0, -l3], 
+        self.T_final = np.array([[0, -1, 0, 0], 
+                                 [-1, 0, 0, -l1-l2], 
+                                 [0, 0, -1, -l3-l4-l5], 
                                  [0, 0, 0, 1]]) if T_final is None else T_final
         #str working
         """self.T_final = np.array([[0, -1, 0, 0], 
@@ -133,290 +133,64 @@ class TrajectoryGenerator():
         theta = np.array(theta)
         l1,l2,l3,l4,l5 = dh_l[0], dh_l[1], dh_l[2], dh_l[3], dh_l[4]
         
-        t1, t2, t3, t4, t5, t6 = theta[0] + np.pi / 2, theta[1], theta[2], theta[3], theta[4], theta[5]
+        theta1, theta2, theta3, theta4, theta5, theta6 = theta[0], theta[1], theta[2], theta[3], theta[4], theta[5]
       
-        sin_t1 = np.sin(t1)
-        cos_t1 = np.cos(t1)
-        sin_t2 = np.sin(t2)
-        cos_t2 = np.cos(t2)
-        sin_t3 = np.sin(t3)
-        cos_t3 = np.cos(t3)
-        sin_t4 = np.sin(t4)
-        cos_t4 = np.cos(t4)
-        sin_t5 = np.sin(t5)
-        cos_t5 = np.cos(t5)
-        sin_t6 = np.sin(t6)
-        cos_t6 = np.cos(t6)
-
-        expr1 = sin_t1
-        expr2 = -cos_t1 * sin_t2
-        expr3 = cos_t3 * sin_t1 + cos_t2 * cos_t1 * sin_t3
-        expr4 = (
-            sin_t4 * (sin_t3 * sin_t1 - cos_t2 * cos_t3 * cos_t1)
-            - cos_t4 * cos_t1 * sin_t2
-        )
-        expr5 = (
-            cos_t5 * (cos_t3 * sin_t1 + cos_t2 * cos_t1 * sin_t3)
-            - sin_t5 * (
-                cos_t4 * (sin_t3 * sin_t1 - cos_t2 * cos_t3 * cos_t1)
-                + cos_t1 * sin_t2 * sin_t4
-            )
-        )
-        expr6 = (
-            cos_t6 * (
-                sin_t4 * (sin_t3 * sin_t1 - cos_t2 * cos_t3 * cos_t1)
-                - cos_t4 * cos_t1 * sin_t2
-            )
-            + sin_t6 * (
-                cos_t5 * (
-                    cos_t4 * (sin_t3 * sin_t1 - cos_t2 * cos_t3 * cos_t1)
-                    + cos_t1 * sin_t2 * sin_t4
-                )
-                + sin_t5 * (cos_t3 * sin_t1 + cos_t2 * cos_t1 * sin_t3)
-            )
-        )
-
-        ####row 2
-        expr21 = -1
-        expr22 = 0
-        expr23 = -cos_t2
-        expr24 = -sin_t2 * sin_t3
-        expr25 = cos_t3 * sin_t2 * sin_t4 - cos_t2 * cos_t4
-        expr26 = -sin_t5 * (cos_t2 * sin_t4 + cos_t3 * cos_t4 * sin_t2) - cos_t5 * sin_t2 * sin_t3
-        expr27 = (
-            sin_t6 * (cos_t5 * (cos_t2 * sin_t4 + cos_t3 * cos_t4 * sin_t2) - sin_t2 * sin_t3 * sin_t5)
-            - cos_t6 * (cos_t2 * cos_t4 - cos_t3 * sin_t2 * sin_t4)
-        )
-
-        #### row3
-        expr31 = 0
-        expr32 = -cos_t1
-        expr33 = -sin_t2 * sin_t1
-        expr34 = cos_t2 * sin_t3 * sin_t1 - cos_t3 * cos_t1
-        expr35 = -sin_t4 * (cos_t1 * sin_t3 + cos_t2 * cos_t3 * sin_t1) - cos_t4 * sin_t2 * sin_t1
-        expr36 = (
-            sin_t5 * (
-                cos_t4 * (cos_t1 * sin_t3 + cos_t2 * cos_t3 * sin_t1)
-                - sin_t2 * sin_t4 * sin_t1
-            )
-            - cos_t5 * (cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1)
-        )
-        expr37 = (
-            -sin_t6 * (
-                cos_t5 * (
-                    cos_t4 * (cos_t1 * sin_t3 + cos_t2 * cos_t3 * sin_t1)
-                    - sin_t2 * sin_t4 * sin_t1
-                )
-                + sin_t5 * (cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1)
-            )
-            - cos_t6 * (
-                sin_t4 * (cos_t1 * sin_t3 + cos_t2 * cos_t3 * sin_t1)
-                + cos_t4 * sin_t2 * sin_t1
-            )
-        )
-
-        #### row4
-        A = cos_t1 * sin_t3 + cos_t2 * cos_t3 * sin_t1
-        B = cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1
-        C = sin_t4 * A + cos_t4 * sin_t2 * sin_t1
-        D = cos_t4 * A - sin_t2 * sin_t4 * sin_t1
-        E = cos_t3 * sin_t1 + cos_t2 * cos_t1 * sin_t3
-        F = sin_t3 * sin_t1 - cos_t2 * cos_t3 * cos_t1
-        G = sin_t4 * F - cos_t4 * cos_t1 * sin_t2
-        H = cos_t4 * F + cos_t1 * sin_t2 * sin_t4
-        expr41 = l4 * C + l5 * (sin_t6 * (cos_t5 * D + sin_t5 * B) + cos_t6 * C) + l3 * sin_t2 * sin_t1
-        expr42 = l5 * (
-            sin_t6 * (
-                cos_t5 * (cos_t2 * cos_t1 * sin_t4 + cos_t3 * cos_t4 * cos_t1 * sin_t2)
-                - cos_t1 * sin_t2 * sin_t3 * sin_t5
-            )
-            - cos_t6 * (cos_t2 * cos_t4 * cos_t1 - cos_t3 * cos_t1 * sin_t2 * sin_t4)
-        ) - l4 * (cos_t2 * cos_t4 * cos_t1 - cos_t3 * cos_t1 * sin_t2 * sin_t4) - l3 * cos_t2 * cos_t1
-
-        expr43 = l4 * sin_t4 * E - l5 * (
-            sin_t6 * (
-                sin_t5 * (sin_t3 * sin_t1 - cos_t2 * cos_t3 * cos_t1)
-                - cos_t4 * cos_t5 * E
-            )
-            - cos_t6 * sin_t4 * E
-        )
-
-        expr44 = l5 * (
-            cos_t6 * (cos_t4 * F + cos_t1 * sin_t2 * sin_t4)
-            - cos_t5 * sin_t6 * (sin_t4 * F - cos_t4 * cos_t1 * sin_t2)
-        ) + l4 * (cos_t4 * F + cos_t1 * sin_t2 * sin_t4)
-
-        expr45 = -l5 * sin_t6 * (
-            sin_t5 * (cos_t4 * F + cos_t1 * sin_t2 * sin_t4)
-            - cos_t5 * E
-        )
-
-        expr46 = -l5 * (
-            sin_t6 * G
-            - cos_t6 * (cos_t5 * H + sin_t5 * E)
-        )
-
-        expr47 = 0
-
-        ##### row5
-        """term1 = cos_t4 * sin_t2 + cos_t2 * cos_t3 * sin_t4
-        term2 = sin_t2 * sin_t4 - cos_t2 * cos_t3 * cos_t4
-        term3 = cos_t2 * sin_t4 + cos_t3 * cos_t4 * sin_t2
-        term4 = cos_t2 * cos_t4 - cos_t3 * sin_t2 * sin_t4
-
-        expr51 = 0.0
-        expr
-        # expr52 = -l5 * (sin_t6 * (cos_t3 * sin_t2 * sin_t5 + cos_t4 * cos_t5 * sin_t2 * sin_t3) + cos_t6 * sin_t2 * sin_t3 * sin_t4) - l4 * sin_t2 * sin_t3 * sin_t4
-        expr53 = l4 * term3 + l5 * (cos_t6 * term3 + cos_t5 * sin_t6 * term4)
-        expr54 = -l5 * sin_t6 * (sin_t5 * term3 + cos_t5 * sin_t2 * sin_t3)
-        expr55 = l5 * (cos_t6 * (cos_t5 * term3 - sin_t2 * sin_t3 * sin_t5) + sin_t6 * term4)
-        expr56 = 0
-        expr57 = 0
-        """
-        expr51 = 0
-        expr52 = l4 * (np.cos(theta[3]) * np.sin(theta[1]) + np.cos(theta[1]) * np.cos(theta[2]) * np.sin(theta[3]))- l5 * (
-        np.sin(theta[5]) * (
-            np.cos(theta[4]) * (np.sin(theta[1]) * np.sin(theta[3]) - np.cos(theta[1]) * np.cos(theta[2]) * np.cos(theta[3]))
-            + np.cos(theta[1]) * np.sin(theta[2]) * np.sin(theta[4])
-        )
-        - np.cos(theta[5]) * (
-            np.cos(theta[3]) * np.sin(theta[1]) + np.cos(theta[1]) * np.cos(theta[2]) * np.sin(theta[3])
-        ))+ l3 * np.sin(theta[1])
-
-        expr53 = - l5 * (
-        np.sin(theta[5]) * (
-            np.cos(theta[2]) * np.sin(theta[1]) * np.sin(theta[4])
-            + np.cos(theta[3]) * np.cos(theta[4]) * np.sin(theta[1]) * np.sin(theta[2])
-        )
-        + np.cos(theta[5]) * np.sin(theta[1]) * np.sin(theta[2]) * np.sin(theta[3]))- l4 * np.sin(theta[1]) * np.sin(theta[2]) * np.sin(theta[3])
-
-        expr54 =l4 * (
-        np.cos(theta[1]) * np.sin(theta[3]) + np.cos(theta[2]) * np.cos(theta[3]) * np.sin(theta[1]))+ l5 * (
-        np.cos(theta[5]) * (
-            np.cos(theta[1]) * np.sin(theta[3]) + np.cos(theta[2]) * np.cos(theta[3]) * np.sin(theta[1])
-        )
-        + np.cos(theta[4]) * np.sin(theta[5]) * (
-            np.cos(theta[1]) * np.cos(theta[3]) - np.cos(theta[2]) * np.sin(theta[1]) * np.sin(theta[3])
-        ))
-
-        expr55 = -l5 * np.sin(theta[5]) * (
-        np.sin(theta[4]) * (
-            np.cos(theta[1]) * np.sin(theta[3]) + np.cos(theta[2]) * np.cos(theta[3]) * np.sin(theta[1])
-        )
-        + np.cos(theta[4]) * np.sin(theta[1]) * np.sin(theta[2]))
-
-        expr56 = l5 * (
-        np.cos(theta[5]) * (
-            np.cos(theta[4]) * (
-                np.cos(theta[1]) * np.sin(theta[3]) + np.cos(theta[2]) * np.cos(theta[3]) * np.sin(theta[1])
-            )
-            - np.sin(theta[1]) * np.sin(theta[2]) * np.sin(theta[4])
-        )
-        + np.sin(theta[5]) * (
-            np.cos(theta[1]) * np.cos(theta[3]) - np.cos(theta[2]) * np.sin(theta[1]) * np.sin(theta[3])
-        ))
-        expr57 = 0.0
-        #### row6
-        A = sin_t3 * sin_t1 - cos_t2 * cos_t3 * cos_t1
-        B = cos_t4 * cos_t1 * sin_t2
-        C = sin_t4 * A - B
-        D = cos_t4 * A + cos_t1 * sin_t2 * sin_t4
-        E = cos_t3 * sin_t1 + cos_t2 * cos_t1 * sin_t3
-        F = cos_t2 * sin_t4 * sin_t1 + cos_t3 * cos_t4 * sin_t2 * sin_t1
-        G = cos_t2 * cos_t4 * sin_t1 - cos_t3 * sin_t2 * sin_t4 * sin_t1
-        H = cos_t1 * sin_t3 + cos_t2 * cos_t3 * sin_t1
-        I = sin_t2 * sin_t4 * sin_t1
-        expr61 = (
-            l4 * C
-            + l5 * (cos_t6 * C + sin_t6 * (cos_t5 * D + sin_t5 * E))
-            - l3 * cos_t1 * sin_t2
-        )
-        expr62 = (
-            l5
-            * (
-                sin_t6
-                * (
-                    cos_t5 * F
-                    - sin_t2 * sin_t3 * sin_t5 * sin_t1
-                )
-                - cos_t6 * G
-            )
-            - l4 * G
-            - l3 * cos_t2 * sin_t1
-        )
-        expr63 = (
-            l5
-            * (
-                sin_t6
-                * (
-                    sin_t5 * H
-                    - cos_t4 * cos_t5 * (cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1)
-                )
-                - cos_t6 * sin_t4 * (cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1)
-            )
-            - l4 * sin_t4 * (cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1)
-        )
-        expr64 = -(
-            l4
-            * (
-                cos_t4 * H
-                - sin_t2 * sin_t4 * sin_t1
-            )
-            + l5
-            * (
-                cos_t6
-                * (
-                    cos_t4 * H
-                    - sin_t2 * sin_t4 * sin_t1
-                )
-                - cos_t5 * sin_t6
-                * (
-                    sin_t4 * H
-                    + cos_t4 * sin_t2 * sin_t1
-                )
-            )
-        )
-
-        expr65 = (
-            l5
-            * sin_t6
-            * (
-                sin_t5
-                * (
-                    cos_t4 * H
-                    - sin_t2 * sin_t4 * sin_t1
-                )
-                - cos_t5 * (cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1)
-            )
-        )
-
-        expr66 = (
-            l5
-            * (
-                sin_t6
-                * (
-                    sin_t4 * H
-                    + cos_t4 * sin_t2 * sin_t1
-                )
-                - cos_t6
-                * (
-                    cos_t5
-                    * (
-                        cos_t4 * H
-                        - sin_t2 * sin_t4 * sin_t1
-                    )
-                    + sin_t5 * (cos_t3 * cos_t1 - cos_t2 * sin_t3 * sin_t1)
-                )
-            )
-        )
-
-        expr67 = 0
-        return np.array([[0,expr1, expr2, expr3, expr4, expr5, expr6],
-                            [expr21, expr22, expr23, expr24, expr25, expr26,expr27],
-                            [expr31, expr32, expr33, expr34, expr35, expr36,expr37],
-                            [expr41, expr42, expr43, expr44, expr45, expr46,expr47],
-                            [expr51, expr52, expr53, expr54, expr55, expr56,expr57],
-                            [expr61, expr62, expr63, expr64, expr65, expr66,expr67]])
+        J = np.array([
+            [
+                0,
+                np.sin(theta1 + np.pi/2),
+                -np.cos(theta1 + np.pi/2)*np.sin(theta2),
+                np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3),
+                np.sin(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta1 + np.pi/2)*np.sin(theta2),
+                np.cos(theta5)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3)) - np.sin(theta5)*(np.cos(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) + np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)), 
+                np.cos(theta6)*(np.sin(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta1 + np.pi/2)*np.sin(theta2)) + np.sin(theta6)*(np.cos(theta5)*(np.cos(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) + np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)) + np.sin(theta5)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3)))
+            ],
+            [
+                -1,
+                0,
+                -np.cos(theta2),
+                -np.sin(theta2)*np.sin(theta3),
+                np.cos(theta3)*np.sin(theta2)*np.sin(theta4) - np.cos(theta2)*np.cos(theta4),
+                - np.sin(theta5)*(np.cos(theta2)*np.sin(theta4) + np.cos(theta3)*np.cos(theta4)*np.sin(theta2)) - np.cos(theta5)*np.sin(theta2)*np.sin(theta3), 
+                np.sin(theta6)*(np.cos(theta5)*(np.cos(theta2)*np.sin(theta4) + np.cos(theta3)*np.cos(theta4)*np.sin(theta2)) - np.sin(theta2)*np.sin(theta3)*np.sin(theta5)) - np.cos(theta6)*(np.cos(theta2)*np.cos(theta4) - np.cos(theta3)*np.sin(theta2)*np.sin(theta4))
+            ],
+            [
+                0,
+                -np.cos(theta1 + np.pi/2),
+                -np.sin(theta2)*np.sin(theta1 + np.pi/2),
+                np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta3)*np.cos(theta1 + np.pi/2),
+                - np.sin(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.cos(theta4)*np.sin(theta2)*np.sin(theta1 + np.pi/2), 
+                np.sin(theta5)*(np.cos(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) - np.cos(theta5)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2)), 
+                - np.sin(theta6)*(np.cos(theta5)*(np.cos(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) + np.sin(theta5)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2))) - np.cos(theta6)*(np.sin(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) + np.cos(theta4)*np.sin(theta2)*np.sin(theta1 + np.pi/2))
+            ],
+            [
+                l4*(np.sin(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) + np.cos(theta4)*np.sin(theta2)*np.sin(theta1 + np.pi/2)) + l5*(np.sin(theta6)*(np.cos(theta5)*(np.cos(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) + np.sin(theta5)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2))) + np.cos(theta6)*(np.sin(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) + np.cos(theta4)*np.sin(theta2)*np.sin(theta1 + np.pi/2))) + l3*np.sin(theta2)*np.sin(theta1 + np.pi/2), 
+                l5*(np.sin(theta6)*(np.cos(theta5)*(np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta4) + np.cos(theta3)*np.cos(theta4)*np.cos(theta1 + np.pi/2)*np.sin(theta2)) - np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta3)*np.sin(theta5)) - np.cos(theta6)*(np.cos(theta2)*np.cos(theta4)*np.cos(theta1 + np.pi/2) - np.cos(theta3)*np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4))) - l4*(np.cos(theta2)*np.cos(theta4)*np.cos(theta1 + np.pi/2) - np.cos(theta3)*np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)) - l3*np.cos(theta2)*np.cos(theta1 + np.pi/2),
+                l4*np.sin(theta4)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3)) - l5*(np.sin(theta6)*(np.sin(theta5)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta5)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3))) - np.cos(theta6)*np.sin(theta4)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3))), 
+                l5*(np.cos(theta6)*(np.cos(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) + np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)) - np.cos(theta5)*np.sin(theta6)*(np.sin(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta1 + np.pi/2)*np.sin(theta2))) + l4*(np.cos(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) + np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)),
+                -l5*np.sin(theta6)*(np.sin(theta5)*(np.cos(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) + np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)) - np.cos(theta5)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3))),
+                -l5*(np.sin(theta6)*(np.sin(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta1 + np.pi/2)*np.sin(theta2)) - np.cos(theta6)*(np.cos(theta5)*(np.cos(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) + np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)) + np.sin(theta5)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3)))),
+                0
+            ],
+            [
+                0,
+                l4*(np.cos(theta4)*np.sin(theta2) + np.cos(theta2)*np.cos(theta3)*np.sin(theta4)) - l5*(np.sin(theta6)*(np.cos(theta5)*(np.sin(theta2)*np.sin(theta4) - np.cos(theta2)*np.cos(theta3)*np.cos(theta4)) + np.cos(theta2)*np.sin(theta3)*np.sin(theta5)) - np.cos(theta6)*(np.cos(theta4)*np.sin(theta2) + np.cos(theta2)*np.cos(theta3)*np.sin(theta4))) + l3*np.sin(theta2), 
+                - l5*(np.sin(theta6)*(np.cos(theta3)*np.sin(theta2)*np.sin(theta5) + np.cos(theta4)*np.cos(theta5)*np.sin(theta2)*np.sin(theta3)) + np.cos(theta6)*np.sin(theta2)*np.sin(theta3)*np.sin(theta4)) - l4*np.sin(theta2)*np.sin(theta3)*np.sin(theta4),
+                l4*(np.cos(theta2)*np.sin(theta4) + np.cos(theta3)*np.cos(theta4)*np.sin(theta2)) + l5*(np.cos(theta6)*(np.cos(theta2)*np.sin(theta4) + np.cos(theta3)*np.cos(theta4)*np.sin(theta2)) + np.cos(theta5)*np.sin(theta6)*(np.cos(theta2)*np.cos(theta4) - np.cos(theta3)*np.sin(theta2)*np.sin(theta4))),
+                -l5*np.sin(theta6)*(np.sin(theta5)*(np.cos(theta2)*np.sin(theta4) + np.cos(theta3)*np.cos(theta4)*np.sin(theta2)) + np.cos(theta5)*np.sin(theta2)*np.sin(theta3)),
+                l5*(np.cos(theta6)*(np.cos(theta5)*(np.cos(theta2)*np.sin(theta4) + np.cos(theta3)*np.cos(theta4)*np.sin(theta2)) - np.sin(theta2)*np.sin(theta3)*np.sin(theta5)) + np.sin(theta6)*(np.cos(theta2)*np.cos(theta4) - np.cos(theta3)*np.sin(theta2)*np.sin(theta4))),
+                0
+            ],
+            [
+                l4*(np.sin(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta1 + np.pi/2)*np.sin(theta2)) + l5*(np.cos(theta6)*(np.sin(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta1 + np.pi/2)*np.sin(theta2)) + np.sin(theta6)*(np.cos(theta5)*(np.cos(theta4)*(np.sin(theta3)*np.sin(theta1 + np.pi/2) - np.cos(theta2)*np.cos(theta3)*np.cos(theta1 + np.pi/2)) + np.cos(theta1 + np.pi/2)*np.sin(theta2)*np.sin(theta4)) + np.sin(theta5)*(np.cos(theta3)*np.sin(theta1 + np.pi/2) + np.cos(theta2)*np.cos(theta1 + np.pi/2)*np.sin(theta3)))) - l3*np.cos(theta1 + np.pi/2)*np.sin(theta2), 
+                l5*(np.sin(theta6)*(np.cos(theta5)*(np.cos(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2) + np.cos(theta3)*np.cos(theta4)*np.sin(theta2)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta3)*np.sin(theta5)*np.sin(theta1 + np.pi/2)) - np.cos(theta6)*(np.cos(theta2)*np.cos(theta4)*np.sin(theta1 + np.pi/2) - np.cos(theta3)*np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2))) - l4*(np.cos(theta2)*np.cos(theta4)*np.sin(theta1 + np.pi/2) - np.cos(theta3)*np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) - l3*np.cos(theta2)*np.sin(theta1 + np.pi/2), l5*(np.sin(theta6)*(np.sin(theta5)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.cos(theta4)*np.cos(theta5)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2))) - np.cos(theta6)*np.sin(theta4)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2))) - l4*np.sin(theta4)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2)),
+                - l4*(np.cos(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) - l5*(np.cos(theta6)*(np.cos(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) - np.cos(theta5)*np.sin(theta6)*(np.sin(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) + np.cos(theta4)*np.sin(theta2)*np.sin(theta1 + np.pi/2))),
+                l5*np.sin(theta6)*(np.sin(theta5)*(np.cos(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) - np.cos(theta5)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2))),
+                l5*(np.sin(theta6)*(np.sin(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) + np.cos(theta4)*np.sin(theta2)*np.sin(theta1 + np.pi/2)) - np.cos(theta6)*(np.cos(theta5)*(np.cos(theta4)*(np.cos(theta1 + np.pi/2)*np.sin(theta3) + np.cos(theta2)*np.cos(theta3)*np.sin(theta1 + np.pi/2)) - np.sin(theta2)*np.sin(theta4)*np.sin(theta1 + np.pi/2)) + np.sin(theta5)*(np.cos(theta3)*np.cos(theta1 + np.pi/2) - np.cos(theta2)*np.sin(theta3)*np.sin(theta1 + np.pi/2)))),
+                0
+            ]
+        ])
+        return J
     
     def integrate_joint_positions(self,thetadot, theta_prev, dt):
         theta_new = theta_prev + thetadot * dt
@@ -547,7 +321,7 @@ class TrajectoryGenerator():
         #### Null space condition
         q_dot_constraints = (self.mean_joints_limit[7:14].reshape(7,1)-np.array(theta).reshape(7,1))/self.max_min_dif_sq[7:14].reshape(7,1)
         if self.null_space:
-            joint_states_dot_inst = JJT_inv @ ((np.array(posedot).reshape(6,1)) + self.k_ @ (np.array(pose).reshape(6,1)-np.array(pose_a).reshape(6,1))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+            joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)) #+ self.k_ @ (np.array(pose).reshape(6,1)-np.array(pose_a).reshape(6,1))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
         else:
             joint_states_dot_inst = JJT_inv @ ((np.array(posedot).reshape(6,1)) + self.k_ @ (np.array(pose).reshape(6,1)-np.array(pose_a).reshape(6,1)))
         if self.joint_states_prev is None:
@@ -557,7 +331,7 @@ class TrajectoryGenerator():
         # if t>self.traj_time:
         #     joint_states_desired = theta
         #left_js_desired = np.array([-joint_states_desired[0], -joint_states_desired[1], -joint_states_desired[2], -joint_states_desired[3], -joint_states_desired[4], -joint_states_desired[5], -joint_states_desired[6]])
-        joint_angles_both = np.concatenate((joint_states_desired, joint_states_desired))
+        joint_angles_both = np.concatenate((np.array([0.0 for _ in range(7)]), joint_states_desired))
         self.joint_states_prev = joint_states_desired
         self.joint_angles_both = joint_angles_both
         if t==0:
