@@ -25,6 +25,7 @@ setup(
             'fpc_home = dual_arm_control_py.fpc_home:main',
             'home_fpc = dual_arm_control_py.home_fpc:main',
             'hwc = dual_arm_control_py.hwc:main',
+            'hwc_main = dual_arm_control_py.hwc_main:main',
             'hwc_test = dual_arm_control_py.hwc_test:main',
             'js_sub = dual_arm_control_py.js_sub:main',
             'gripper_control_effort = dual_arm_control_py.gripper_control_effort:main',
