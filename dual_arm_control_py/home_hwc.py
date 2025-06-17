@@ -23,20 +23,49 @@ class PositionCommander(Node):
 
         #### hwc
         self.status = darm_msgs.msg.UiStatus()
-        self.obj = TrajectoryGenerator()
+        self.obj_l = TrajectoryGenerator()
+        self.obj_r = TrajectoryGenerator()
         self.joint_callback_status = False
         self.pub = self.create_publisher(darm_msgs.msg.UiCommand,"svaya/ui/command",10)
         self.sub = self.create_subscription(darm_msgs.msg.UiStatus, "svaya/ui/status",self.callback,10)
         l1,l2, l3, l4, l5 = [0.10555,0.176,0.3,0.32,0.2251]
-        self.T_obj = np.array([[0, 0, 1, l4+l5], 
-                                 [0, -1, 0, -0.4], 
-                                 [1, 0, 0, -l3], 
-                                 [0, 0, 0, 1]])
-        self.return_t = 20
-        self.T_init = np.array([[0, -1, 0, 0], 
-                                 [0, 0, -1, -0.10555-0.176-0.3-0.32-0.225], #0.10555,0.176,0.3,0.32,0.2251
+        self.obj_reach_l = 10
+        self.obj_reach_r = 20
+        self.leftarm = False
+        self.rightarm= False
+
+        self.T_init_l = np.array([[0, -1, 0, 0], 
+                                 [0, 0, -1, 0.10555+0.176+0.3+0.32+0.225], #0.10555,0.176,0.3,0.32,0.2251
                                  [1, 0, 0, 0], 
                                  [0, 0, 0, 1]])
+        
+        self.T_final_l = np.array([[0, -1, 0, 0], 
+                                 [1, 0, 0, l1+l2], #0.10555,0.176,0.3,0.32,0.2251
+                                 [0, 0, 1, -l3-l4-l5], 
+                                 [0, 0, 0, 1]])
+        """self.T_final_l = np.array([[0, -1, 0, 0.6], 
+                                 [1, 0, 0, l1+l2], #0.10555,0.176,0.3,0.32,0.2251
+                                 [0, 0, 1, -l3], 
+                                 [0, 0, 0, 1]])"""
+        
+        self.T_init_r = np.array([[0, -1, 0, 0], 
+                                 [0, 0, -1, -l1-l2-l3-l4-l5], 
+                                 [1, 0, 0, 0], 
+                                 [0, 0, 0, 1]])
+        self.T_final_r = np.array([[0, -1, 0, 0], 
+                                 [-1, 0, 0, -l1-l2], 
+                                 [0, 0, -1, -l3-l4-l5], 
+                                 [0, 0, 0, 1]])
+        ### obj
+        self.T_final_r = np.array([[0, 0.866, 0.5, l4+l5], 
+                                 [0, -0.5, 0.866, -0.3], 
+                                 [1, 0, 0, -l3], 
+                                 [0, 0, 0, 1]])
+        """self.T_final_r = np.array([[0, -1, 0, 0.6], 
+                                 [-1, 0, 0, -l1-l2], 
+                                 [0, 0, -1, -l3], 
+                                 [0, 0, 0, 1]])"""
+
 
     def timer_callback(self):
         if not self.joint_callback_status:
@@ -53,7 +82,10 @@ class PositionCommander(Node):
                     angle[i+7] = self.status.right_arm.position[i]
                     self.get_logger().info(f"left arm js actual: {angle[i]},   right arm js actual: {angle[i+7]}")"""
                 
-                target_angle = self.obj.get_joints(t=self.t_counter, traj_time=self.return_t, theta=angle[7:14], dh_l=self.obj.dh_l, T_init=self.T_obj, T_final=self.T_init)
+                target_angle = np.concatenate((self.obj_l.get_joints(t=self.t_counter, traj_time=self.obj_reach_l, theta=angle, 
+                                                     dh_l=self.obj_l.dh_l, T_init=self.T_init_l, T_final=self.T_final_l,leftarm_f=True, rightarm_f=False), 
+                                 self.obj_r.get_joints(t=self.t_counter, traj_time=self.obj_reach_r, theta=angle, 
+                                                     dh_l=self.obj_r.dh_l, T_init=self.T_init_r, T_final=self.T_final_r,leftarm_f=False, rightarm_f=True)))    
                 #target_angle = self.obj.get_joints(self.t_counter, angle[7:14], self.obj.dh_l, self.T_init, self.T_final)
                 self.js_prev = target_angle
                 uicmd_msg  = darm_msgs.msg.UiCommand()
@@ -91,8 +123,8 @@ class PositionCommander(Node):
         #self.joint_state_actual_l = self.status.left_arm.position
         self.joint_state_actual = np.concatenate((self.status.left_arm.position, self.status.right_arm.position))
         #self.get_logger().info(f"js actual: {self.joint_state_actual}")
-        """if not self.joint_callback_status:
-            _, self.T_init = self.obj.FK(self.joint_state_actual[7:14], self.obj.dh_l)"""
+        if not self.joint_callback_status:
+            _, self.T_init = self.obj.FK(self.joint_state_actual[7:14], self.obj.dh_l)
         self.joint_callback_status  = True
 
 def main(args=None):

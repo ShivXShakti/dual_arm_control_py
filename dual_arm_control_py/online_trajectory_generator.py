@@ -11,9 +11,10 @@ import pandas as pd
 
 
 class TrajectoryGenerator():
-    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251],
+    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251],controller = True,
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
         self.traj_status = True
+        self.controller = controller
         self.dh_l = dh_l
         self.sampling_frequency = sampling_frequency
         #------- trajectory execution flags -------
@@ -36,12 +37,12 @@ class TrajectoryGenerator():
         self.pose_a = None
         self.joint_states_prev = None #[3.14,-1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
         self.joint_angles_both = None
-        self.k_ = np.array([[0.0005,0,0,0,0,0],
-                            [0,0.0011,0,0,0,0],
-                            [0,0,0.0044,0,0,0],
-                            [0,0,0,0.444,0,0],
-                            [0,0,0,0,0.444,0],
-                            [0,0,0,0,0,0.444]])
+        self.k_ = np.array([[0.00017,0,0,0,0,0],
+                            [0,0.0004,0,0,0,0],
+                            [0,0,0.0016,0,0,0],
+                            [0,0,0,0.16,0,0],
+                            [0,0,0,0,0.16,0],
+                            [0,0,0,0,0,0.16]])
     
     #---------- Methods ---------------
     def rot2eul(self,rot_matrix, seq='XYZ'):
@@ -223,25 +224,25 @@ class TrajectoryGenerator():
         l1,l2, l3, l4, l5 = dh_l[0], dh_l[1], dh_l[2], dh_l[3], dh_l[4] #np.array([0.10555,0.176,0.3,0.32,0.2251])
         if rightarm_f:
             dh_params = np.array([
-            [0,        np.pi/2,      l1,      t1+np.pi/2],
+            [0,        np.pi/2,      l1,      t8+np.pi/2],
             [0,        0,            l2,      0],
-            [0,        np.pi/2,      0,      t2],
-            [0,        -np.pi/2,     l3,      t3],
-            [0,        np.pi/2,      0,      t4],
-            [0,        -np.pi/2,     l4,      t5],
-            [0,        np.pi/2,      0,      t6],
-            [0,        -np.pi/2,     l5,      t7]
+            [0,        np.pi/2,      0,      t9],
+            [0,        -np.pi/2,     l3,      t10],
+            [0,        np.pi/2,      0,      t11],
+            [0,        -np.pi/2,     l4,      t12],
+            [0,        np.pi/2,      0,      t13],
+            [0,        -np.pi/2,     l5,      t14]
         ])
         elif leftarm_f:
             dh_params = np.array([
-            [0.0, np.pi/2,       -l1, t8+np.pi/2],
+            [0.0, np.pi/2,       -l1, t1+np.pi/2],
             [0.0, 0.0,         -l2, 0.0],
-            [0.0, -np.pi/2,       0.0, t9],
-            [0.0, np.pi/2,   -l3, t10],
-            [0.0, -np.pi/2,   0.0, t11],
-            [0.0,  np.pi/2,   -l4, t12],
-            [0.0,   -np.pi/2,      0.0, t13],
-            [0.0,   np.pi/2,      -l5, t14]
+            [0.0, -np.pi/2,       0.0, t2],
+            [0.0, np.pi/2,   -l3, t3],
+            [0.0, -np.pi/2,   0.0, t4],
+            [0.0,  np.pi/2,   -l4, t5],
+            [0.0,   -np.pi/2,      0.0, t6],
+            [0.0,   np.pi/2,      -l5, t7]
         ])
         else:
             print(f"No dh parameters are given, please mention leftarm_f=True or rightarm_f=True")
@@ -327,7 +328,10 @@ class TrajectoryGenerator():
             else:
                 theta = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
                 q_dot_constraints=np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-            joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+            if self.controller:
+                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(pose).reshape(6,1)-np.array(pose_a).reshape(6,1))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+            else:
+                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
         else:
             joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1))
 
