@@ -11,10 +11,9 @@ import pandas as pd
 
 
 class TrajectoryGenerator():
-    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251],controller = False,
+    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251], controller = True, null_space = True,
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
         self.traj_status = True
-        self.controller = controller
         self.dh_l = dh_l
         l1,l2,l3,l4,l5 = self.dh_l
         self.sampling_frequency = sampling_frequency
@@ -26,7 +25,8 @@ class TrajectoryGenerator():
         self.min_joints_limit = min_joints_limit
         self.mean_joints_limit = (self.max_joints_limit + self.min_joints_limit)/2
         self.max_min_dif_sq = (self.max_joints_limit-self.min_joints_limit)**2
-        self.null_space = True
+        self.null_space = null_space
+        self.controller = controller
         #------- traj generator --------
         """self.T_prev = np.array([
             [0,-1,0,0],
@@ -44,12 +44,12 @@ class TrajectoryGenerator():
         self.pose_a = None
         self.joint_states_prev = None #[3.14,-1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
         self.joint_angles_both = None
-        self.k_ = np.array([[0.00017,0,0,0,0,0],
+        self.k_ = np.array([[2.56e-4,0,0,0,0,0],
                             [0,0.0004,0,0,0,0],
-                            [0,0,0.0016,0,0,0],
-                            [0,0,0,0.16,0,0],
-                            [0,0,0,0,0.16,0],
-                            [0,0,0,0,0,0.16]])
+                            [0,0,7.11e-4,0,0,0],
+                            [0,0,0,64e-4,0,0],
+                            [0,0,0,0,64e-4,0],
+                            [0,0,0,0,0,64e-4]])
         # -------screw parameters---------
         #   right arm
         self.omega_r = np.array([
@@ -103,8 +103,8 @@ class TrajectoryGenerator():
                             [0, 0, -1, l1+l2+l3+l4+l5], 
                             [1, 0, 0, 0], 
                             [0, 0, 0, 1]])
-    #---------- Methods ---------------
     
+    #---------- Methods ---------------
     
     def compute_differentiation(self, prev, curr, dt):
         """
@@ -276,6 +276,7 @@ class TrajectoryGenerator():
         else:
             theta = np.arccos(acosinput)
             return theta / 2.0 / np.sin(theta) * (R - np.array(R).T)
+        
     def RpToTrans(self, R, p):
         """Converts a rotation matrix and a position vector into homogeneous
         transformation matrix
@@ -318,6 +319,7 @@ class TrajectoryGenerator():
         """
         T = np.array(T)
         return T[0: 3, 0: 3], T[0: 3, 3]
+    
     def TransInv(self,T):
         """Inverts a homogeneous transformation matrix
 
@@ -431,6 +433,7 @@ class TrajectoryGenerator():
         R, p = self.TransToRp(T)
         return np.r_[np.c_[R, np.zeros((3, 3))],
                     np.c_[np.dot(self.VecToso3(p), R), R]]
+    
     def MatrixLog6(self,T):
         """Computes the matrix logarithm of a homogeneous transformation matrix
 
@@ -528,22 +531,14 @@ class TrajectoryGenerator():
         for i in range(len(thetalist) - 1, -1, -1):
             T = np.dot(self.MatrixExp6(self.VecTose3(np.array(Slist)[:, i] \
                                         * thetalist[i])), T)
-        return T
+        return T    
 
-
-
-
-
-    #############################################
-    
-
-
+    ### ======================== main generator ======================
     def joints_trajectory(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):
-        """ Generate smooth trajectory using the exponential matrix method. """
         if t>traj_time:
             t = traj_time
             if self.traj_status:
-                print(f"--------------- left:{leftarm_f}, right:{rightarm_f} arm trajectory execution complete in {traj_time}.-----------------")
+                print(f"---- left:{leftarm_f}, right:{rightarm_f} arm trajectory execution complete in {traj_time}.----")
                 self.traj_status = False
             return self.joint_states_prev
 
@@ -563,9 +558,8 @@ class TrajectoryGenerator():
         posedot = self.se3ToVec(twist)
         self.T_prev = T_instant
         
-        #### Null space condition
+        #---------- Null space condition----------
         q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
-        #### ik
 
         if leftarm_f:
             q_dot_constraints=q_dot_constraints[0:7]
@@ -592,20 +586,20 @@ class TrajectoryGenerator():
             JJT_inv = np.linalg.inv(JJT_) @ J.T
         else:
             JJT_inv = np.linalg.pinv(JJT_) @ J.T 
-        if self.controller:
-            if self.null_space:
-                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
-            else:
-                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant))))
+
+        if self.controller and self.null_space:
+            joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+        elif self.null_space:
+            joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1))+ (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+        elif self.controller:
+            joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant))))
         else:
             joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1))
         
         if self.joint_states_prev is None:
-            print(f"Previous joints state is {self.joint_states_prev}, Please start hardware or simulation to get current joint states.")
             self.joint_states_prev = theta
         joint_states_desired = self.integrate_joint_positions(np.array(joint_states_dot_inst).flatten(), self.joint_states_prev, 1/self.sampling_frequency)
         self.joint_states_prev = joint_states_desired
-        
         return joint_states_desired
         
     def get_joints(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):

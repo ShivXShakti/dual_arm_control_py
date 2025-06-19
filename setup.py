@@ -23,6 +23,7 @@ setup(
             'fpc = dual_arm_control_py.fpc:main',
             'fpc_main = dual_arm_control_py.fpc_main:main',
             'fpc_home = dual_arm_control_py.fpc_home:main',
+            'fpc_home_screw = dual_arm_control_py.fpc_home_screw:main',
             'home_fpc = dual_arm_control_py.home_fpc:main',
             'hwc = dual_arm_control_py.hwc:main',
             'hwc_main = dual_arm_control_py.hwc_main:main',

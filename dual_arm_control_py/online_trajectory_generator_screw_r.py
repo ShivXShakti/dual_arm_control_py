@@ -121,9 +121,9 @@ class TrajectoryGenerator():
         position_final = T_final[:3, 3]
         s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
         position_instant = position_init + s * (position_final - position_init)
-        R_instant = R_init @ self.MatrixExp3(self.MatrixLog3(R_init.T @ R_final) * s)
+        R_instant = R_init @ core.MatrixExp3(core.MatrixLog3(R_init.T @ R_final) * s)
 
-        T_instant = self.RpToTrans(R_instant, position_instant)
+        T_instant = core.RpToTrans(R_instant, position_instant)
         print(f"T_instant:{T_instant}")
         if self.T_prev is None:
                 print(f"T_prev is none")
@@ -132,7 +132,7 @@ class TrajectoryGenerator():
         else:
             T_instant_dot = (T_instant - self.T_prev)/(1/self.sampling_frequency)
             print(f"T_instant_dot:{T_instant_dot},  T_instant:{T_instant}, T prev:{self.T_prev}")
-            twist = T_instant_dot@self.TransInv(T_instant)
+            twist = T_instant_dot@core.TransInv(T_instant)
             print(f"twist: {twist}")
             posedot = self.se3ToVec(twist)
         
