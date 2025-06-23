@@ -9,9 +9,11 @@ import numpy as np
 import pandas as pd
 
 class PositionCommander(Node):
-    def __init__(self):
+    def __init__(self, fk_ee_pose_plot=True, desired_ee_pose_plot=True):
         super().__init__('position_commander')
         self.publisher_ = self.create_publisher(Float64MultiArray, '/position_controller/commands', 10)
+        self.publisher_ee = self.create_publisher(Float64MultiArray, '/fk/left_right/ee_pose', 10)
+        self.publisher_ee_d = self.create_publisher(Float64MultiArray, '/desired/left_right/ee_pose', 10)
         #self.publisher_ = self.create_publisher(Float64MultiArray, '/forward_position_controller/commands', 10)
         self.sampling_frequency = 100
         self.obj_r = TrajectoryGenerator(controller=True, null_space=True, sampling_frequency=self.sampling_frequency)
@@ -39,8 +41,12 @@ class PositionCommander(Node):
         self.ct = 0
         self.obj_reach_l = 20
         self.obj_reach_r = 20
+        self.total_time= max(self.obj_reach_l, self.obj_reach_r)
         self.leftarm = True
         self.rightarm= True
+        self.fk_ee_pose_plot = fk_ee_pose_plot
+        self.desired_ee_pose_plot = desired_ee_pose_plot
+        self.prev_joints = None
 
         self.T_init_l = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, 0.10555+0.176+0.3+0.32+0.225], #0.10555,0.176,0.3,0.32,0.2251
@@ -82,28 +88,47 @@ class PositionCommander(Node):
     def timer_callback(self):
         if self.ordered_positions is None:
             return
-        msg = Float64MultiArray()
-        
-        if self.leftarm and self.rightarm:
-            joints = np.concatenate((self.obj_l.get_joints(t=self.t_counter, traj_time=self.obj_reach_l, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
-                                                     dh_l=self.obj_l.dh_l, T_init=self.T_init_l, T_final=self.T_final_l,leftarm_f= self.leftarm, rightarm_f= not self.rightarm), 
-                                 self.obj_r.get_joints(t=self.t_counter, traj_time=self.obj_reach_r, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
-                                                     dh_l=self.obj_r.dh_l, T_init=self.T_init_r, T_final=self.T_final_r,leftarm_f= not self.leftarm, rightarm_f=self.rightarm)))
-        elif self.leftarm:
-            joints = np.concatenate((self.obj_l.get_joints(t=self.t_counter, traj_time=self.obj_reach_l, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
-                                                        dh_l=self.obj_l.dh_l, T_init=self.T_init_l, T_final=self.T_final_l,leftarm_f=self.leftarm, rightarm_f=self.rightarm), 
-                                    np.array([0.0 for _ in range(7)])))
-        elif self.rightarm:
-            joints = np.concatenate((np.array([0.0 for _ in range(7)]), self.obj_r.get_joints(t=self.t_counter, traj_time=self.obj_reach_r, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
-                                                        dh_l=self.obj_r.dh_l, T_init=self.T_init_r, T_final=self.T_final_r,leftarm_f=self.leftarm, rightarm_f=self.rightarm)))
+        if self.t_counter<=self.total_time:
+            msg = Float64MultiArray()
+            if self.leftarm and self.rightarm:
+                joints = np.concatenate((self.obj_l.get_joints(t=self.t_counter, traj_time=self.obj_reach_l, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
+                                                        dh_l=self.obj_l.dh_l, T_init=self.T_init_l, T_final=self.T_final_l,leftarm_f= self.leftarm, rightarm_f= not self.rightarm), 
+                                    self.obj_r.get_joints(t=self.t_counter, traj_time=self.obj_reach_r, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
+                                                        dh_l=self.obj_r.dh_l, T_init=self.T_init_r, T_final=self.T_final_r,leftarm_f= not self.leftarm, rightarm_f=self.rightarm)))
+            elif self.leftarm:
+                joints = np.concatenate((self.obj_l.get_joints(t=self.t_counter, traj_time=self.obj_reach_l, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
+                                                            dh_l=self.obj_l.dh_l, T_init=self.T_init_l, T_final=self.T_final_l,leftarm_f=self.leftarm, rightarm_f=self.rightarm), 
+                                        np.array([0.0 for _ in range(7)])))
+            elif self.rightarm:
+                joints = np.concatenate((np.array([0.0 for _ in range(7)]), self.obj_r.get_joints(t=self.t_counter, traj_time=self.obj_reach_r, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
+                                                            dh_l=self.obj_r.dh_l, T_init=self.T_init_r, T_final=self.T_final_r,leftarm_f=self.leftarm, rightarm_f=self.rightarm)))
+            else:
+                joints = np.concatenate((np.array([0.0 for _ in range(7)]), np.array([0.0 for _ in range(7)])))
+            
+            self.prev_joints = joints
+            msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], 0.0, 0.0]
+            self.publisher_.publish(msg)
+            if self.fk_ee_pose_plot:
+                msg_pose = Float64MultiArray()
+                pose_l = self.obj_l.get_fk_ee_pose(self.obj_l.M_el, self.obj_l.screwlist_l, [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6]])
+                pose_r = self.obj_r.get_fk_ee_pose(self.obj_r.M_er, self.obj_r.screwlist_r, [joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13]])
+                pose_ee = np.concatenate((pose_l, pose_r))
+                msg_pose.data = [pose_ee[0], pose_ee[1], pose_ee[2], pose_ee[3], pose_ee[4], pose_ee[5]]
+                self.publisher_ee.publish(msg_pose)
+            if self.desired_ee_pose_plot:
+                msg_posed = Float64MultiArray()
+                posed_l=self.obj_l.get_desired_ee_pose(t=self.t_counter, traj_time=self.obj_reach_l, T_init=self.T_init_l, T_final=self.T_final_l)
+                posed_r=self.obj_r.get_desired_ee_pose(t=self.t_counter, traj_time=self.obj_reach_r, T_init=self.T_init_r, T_final=self.T_final_r)
+                posed_ee = np.concatenate((posed_l, posed_r))
+                msg_posed.data = [posed_ee[0], posed_ee[1], posed_ee[2], posed_ee[3], posed_ee[4], posed_ee[5]]
+                self.publisher_ee_d.publish(msg_posed)
+            self.t_counter += 1/self.sampling_frequency
         else:
-            joints = np.concatenate((np.array([0.0 for _ in range(7)]), np.array([0.0 for _ in range(7)])))
-        """joints = self.obj_r.get_joints(t=self.t_counter, traj_time=self.obj_reach_r, theta=[self.ordered_positions[0], self.ordered_positions[1], self.ordered_positions[2], self.ordered_positions[3], self.ordered_positions[4], self.ordered_positions[5], self.ordered_positions[6], self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], 
-                                                     dh_l=self.obj_r.dh_l, T_init=self.T_init_r, T_final=self.T_final_r,leftarm_f=False, rightarm_f=True)"""
-        #print(f"leftarm:{self.leftarm},  rightarm:{self.rightarm}:=  {joints}")
-        msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], 0.0, 0.0]
-        self.t_counter += 1/self.sampling_frequency
-        self.publisher_.publish(msg)
+            msg = Float64MultiArray()
+            joints = self.prev_joints
+            msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], 0.0, 0.0]
+            self.publisher_.publish(msg)
+
 
 def main(args=None):
     rclpy.init(args=args)

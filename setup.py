@@ -38,6 +38,7 @@ setup(
             'pick_and_place_fpc = dual_arm_control_py.pick_and_place_fpc:main',
             'pick_and_place_hwc = dual_arm_control_py.pick_and_place_hwc:main',
             'screw_fpc_main = dual_arm_control_py.screw_fpc_main:main',
+            'ee_pose_data = dual_arm_control_py.ee_pose_data:main',
         ],
     },
 )

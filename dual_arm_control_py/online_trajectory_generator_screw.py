@@ -13,7 +13,7 @@ import pandas as pd
 class TrajectoryGenerator():
     def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251], controller = True, null_space = True,
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
-        self.traj_status = True
+        self.completion_f = False
         self.dh_l = dh_l
         l1,l2,l3,l4,l5 = self.dh_l
         self.sampling_frequency = sampling_frequency
@@ -125,13 +125,11 @@ class TrajectoryGenerator():
     def integrate_joint_positions(self,thetadot, theta_prev, dt):
         theta_new = theta_prev + thetadot * dt
         return theta_new
-    #################################
+    
     def NearZero(self,z):
         """Determines whether a scalar is small enough to be treated as zero
-
         :param z: A scalar input to check
         :return: True if z is close to zero, false otherwise
-
         Example Input:
             z = -1e-7
         Output:
@@ -141,20 +139,14 @@ class TrajectoryGenerator():
 
     def Normalize(self,V):
         """Normalizes a vector
-
         :param V: A vector
         :return: A unit vector pointing in the same direction as z
-
         Example Input:
             V = np.array([1, 2, 3])
         Output:
             np.array([0.26726124, 0.53452248, 0.80178373])
         """
         return V / np.linalg.norm(V)
-
-    '''
-    *** CHAPTER 3: RIGID-BODY MOTIONS ***
-    '''
 
     def RotInv(self,R):
         """Inverts a rotation matrix
@@ -531,15 +523,24 @@ class TrajectoryGenerator():
         for i in range(len(thetalist) - 1, -1, -1):
             T = np.dot(self.MatrixExp6(self.VecTose3(np.array(Slist)[:, i] \
                                         * thetalist[i])), T)
-        return T    
+        return T   
+    
+    def rot2eul(self,rot_matrix, seq='XYZ'):
+        """
+        Convert rotation matrix to Euler angles.
+        Uses scipy's spatial transform for high efficiency.
+        """
+        rotation = R.from_matrix(rot_matrix)
+        eul = rotation.as_euler(seq, degrees=False)
+        return eul 
 
     ### ======================== main generator ======================
     def joints_trajectory(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):
         if t>traj_time:
             t = traj_time
-            if self.traj_status:
+            if not self.completion_f:
                 print(f"---- left:{leftarm_f}, right:{rightarm_f} arm trajectory execution complete in {traj_time}.----")
-                self.traj_status = False
+                self.completion_f = True
             return self.joint_states_prev
 
         R_init = T_init[:3, :3]
@@ -605,13 +606,28 @@ class TrajectoryGenerator():
     def get_joints(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):
         return self.joints_trajectory(t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f)
     
+    def get_fk_ee_pose(self, M, screwlist, theta):
+        T = self.FKinSpace(M, screwlist, theta)
+        angles = self.rot2eul(T[:3,:3])
+        position = T[:3,3]
+        return np.concatenate((position, angles))
+    def get_desired_ee_pose(self, t, traj_time, T_init, T_final):
+        if t>=traj_time:
+            t = traj_time
+        R_init = T_init[:3, :3]
+        R_final = T_final[:3, :3]
+        position_init = T_init[:3, 3]
+        position_final = T_final[:3, 3]
+        s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
+        position_instant = position_init + s * (position_final - position_init)
+        R_instant = R_init @ self.MatrixExp3(self.MatrixLog3(R_init.T @ R_final) * s)
+        eulur = self.rot2eul(R_instant)
+        return np.concatenate((position_instant, eulur))
+
+    
 if __name__== "__main__":
     obj = TrajectoryGenerator()
-    """_, T_init = obj.FK([-0.085, 1.396, -1.317, -1.365, 0.583, 0.221, -0.365], obj.dh_l)
-    T_final = np.array([[0, -1, 0, 0], 
-                                 [0, 0, -1, -.10555-0.176-0.3-0.32-0.2251], #0.10555,0.176,0.3,0.32,0.2251
-                                 [1, 0, 0, 0], 
-                                 [0, 0, 0, 1]])"""
+    
     l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
     T_init_r = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, -l1-l2-l3-l4-l5], 
