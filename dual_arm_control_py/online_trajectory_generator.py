@@ -11,7 +11,7 @@ import pandas as pd
 
 
 class TrajectoryGenerator():
-    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251],controller = True,
+    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251],controller = True, null_space=True,
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
         self.traj_status = True
         self.controller = controller
@@ -25,7 +25,7 @@ class TrajectoryGenerator():
         self.min_joints_limit = min_joints_limit
         self.mean_joints_limit = (self.max_joints_limit + self.min_joints_limit)/2
         self.max_min_dif_sq = (self.max_joints_limit-self.min_joints_limit)**2
-        self.null_space = True
+        self.null_space = null_space
         #------- traj generator --------
         self.R_prev = None
         self.prev_position = None
@@ -350,6 +350,25 @@ class TrajectoryGenerator():
         
     def get_joints(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):
         return self.joints_trajectory(t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f)
+    
+    def get_fk_ee_pose(self, leftarm_f, rightarm_f, theta):
+        _, T = self.FK(theta, self.dh_l, leftarm_f, rightarm_f)
+        angles = self.rot2eul(T[:3,:3])
+        position = T[:3,3]
+        return np.concatenate((position, angles))
+    def get_desired_ee_pose(self, t, traj_time, T_init, T_final):
+        if t>=traj_time:
+            t = traj_time
+        R_init = T_init[:3, :3]
+        R_final = T_final[:3, :3]
+        position_init = T_init[:3, 3]
+        position_final = T_final[:3, 3]
+        s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
+        position_instant = position_init + s * (position_final - position_init)
+        R_instant = R_init @ expm(logm(R_init.T @ R_final) * s)
+        euler_instant = self.rot2eul(R_instant)
+        return np.concatenate((position_instant, euler_instant))
+
     
 if __name__== "__main__":
     obj = TrajectoryGenerator()

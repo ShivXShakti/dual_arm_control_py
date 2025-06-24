@@ -6,6 +6,7 @@ import csv
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
 from dual_arm_control_py.online_trajectory_generator_screw import TrajectoryGenerator
+import time
 
 
 class PoseSubscriber(Node):
@@ -16,7 +17,7 @@ class PoseSubscriber(Node):
         
         self.fk_ee_pose_f = False
         self.desired_ee_pose_f =False
-        self.plot = True
+        
         self.execution_f = False
 
         self.create_timer(20, self.timer_callback) # 2sec
@@ -40,6 +41,12 @@ class PoseSubscriber(Node):
         self.xdr_data = []
         self.ydr_data = []
         self.zdr_data = []
+
+        self.fk_pose_ee_status = None
+        self.desired_pose_ee_status= None
+        self.plot_2d = True
+        self.plot_3d = True
+        self.plot = True
         
         
     def create_csv(self, file_path):
@@ -50,17 +57,19 @@ class PoseSubscriber(Node):
 
     def fk_ee_callback(self, msg):
         self.fk_ee_pose_f = True
+        self.fk_pose_ee_status = msg.status
         with open(self.file_path_fk, mode='a', newline='') as file:
             writer = csv.writer(file)
-            writer.writerow(msg.data)
-        self.get_logger().info(f"fk saved pose: {msg.data}")
+            writer.writerow(msg.data.data)
+        self.get_logger().info(f"fk saved pose: {msg.data.data}")
     
     def desired_ee_callback(self, msg):
         self.desired_ee_pose_f = True
+        self.desired_pose_ee_status = msg.status
         with open(self.file_path_desired, mode='a', newline='') as file:
             writer = csv.writer(file)
-            writer.writerow(msg.data)
-        self.get_logger().info(f"desired saved pose: {msg.data}")
+            writer.writerow(msg.data.data)
+        self.get_logger().info(f"desired saved pose: {msg.data.data}")
 
     def plot_3d_data(self):
         if len(self.x_data) < 2:
@@ -109,8 +118,15 @@ class PoseSubscriber(Node):
     def timer_callback(self):
         if not self.fk_ee_pose_f and not self.desired_ee_pose_f:
             self.get_logger().info(f"topic: '/fk/left_right/ee_pose' and '/desired/left_right/ee_pose' are not publishing data.")
-        else:
-            self.get_logger().info(f"Recieved data.")
+        elif not self.fk_pose_ee_status and not self.desired_pose_ee_status:
+            self.get_logger(f"")
+            if self.plot_2d:
+                self.plot_2d_data()
+            if self.plot_3d:
+                self.plot_3d_data()
+            self.plot_2d = False
+            self.plot_3d = False
+            time.sleep(5)
 
 def main(args = None):
     rclpy.init(args=args)
