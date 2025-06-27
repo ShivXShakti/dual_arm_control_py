@@ -263,7 +263,7 @@ class TrajectoryGenerator():
         return np.concatenate((angles, position)), T
 
 
-    def joints_trajectory(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):
+    def joints_trajectory(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f, traj_type="straight"):
         """ Generate smooth trajectory using the exponential matrix method. """
         if t>traj_time:
             t = traj_time
@@ -278,6 +278,20 @@ class TrajectoryGenerator():
         position_final = T_final[:3, 3]
         s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
         position_instant = position_init + s * (position_final - position_init)
+
+        if traj_type =="straight":
+            position_instant = position_init + s * (position_final - position_init)
+        
+        elif traj_type == "ellipsoid":
+            a = 0.3 #major
+            b = 0.1 #minor
+            x = position_init[0]
+            y = position_init[1] + a*(np.cos(2*np.pi*s)-1)
+            z = position_init[2] + b*(np.sin(2*np.pi*s)-1)
+            position_instant = np.array([x,y,z])
+        else:
+            logging.warning("Provide valid trajectory typr -> traj_type='straight' or 'ellipsoid'!")
+            return
 
         if self.R_prev is None:
                 self.R_prev = R_init

@@ -377,7 +377,7 @@ class TrajectoryGenerator():
         else:
             R_init = T_final[:3, :3]
             R_final = T_final[:3, :3]
-            position_init = T_final[:3, 3]
+            position_init = T_final[:3, 3] 
             s = 10*((t-(self.traj_time/2))/(self.traj_time/2))**3-15*((t-(self.traj_time/2))/(self.traj_time/2))**4+6*((t-(self.traj_time/2))/(self.traj_time/2))**5
             a = 0.3 #major
             b = 0.1 #minor
