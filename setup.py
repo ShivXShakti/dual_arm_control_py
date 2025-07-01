@@ -20,10 +20,14 @@ setup(
     #tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'dh_fpc = dual_arm_control_py.dh_fpc:main',
+            'screw_fpc = dual_arm_control_py.screw_fpc:main',
+            'home_screw_hwc = dual_arm_control_py.home_screw_hwc:main',
+            'home_screw_fpc = dual_arm_control_py.home_screw_fpc:main',
             'fpc = dual_arm_control_py.fpc:main',
             'fpc_main = dual_arm_control_py.fpc_main:main',
             'fpc_home = dual_arm_control_py.fpc_home:main',
-            'fpc_home_screw = dual_arm_control_py.fpc_home_screw:main',
+            
             'home_fpc = dual_arm_control_py.home_fpc:main',
             'hwc = dual_arm_control_py.hwc:main',
             'hwc_main = dual_arm_control_py.hwc_main:main',
@@ -37,8 +41,7 @@ setup(
             'timer_test = dual_arm_control_py.timer_test:main',
             'pick_and_place_fpc = dual_arm_control_py.pick_and_place_fpc:main',
             'pick_and_place_hwc = dual_arm_control_py.pick_and_place_hwc:main',
-            'screw_fpc_main = dual_arm_control_py.screw_fpc_main:main',
-            'dh_fpc_main = dual_arm_control_py.dh_fpc_main:main',
+            
             'ee_pose_data = dual_arm_control_py.ee_pose_data:main',
         ],
     },

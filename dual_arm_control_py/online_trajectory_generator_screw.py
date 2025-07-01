@@ -12,31 +12,21 @@ import pandas as pd
 
 class TrajectoryGenerator():
     def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251], controller = True, null_space = True,
-                max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
-        self.completion_f = False
+                max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), 
+                min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
+        #------------------------------------------------------------
+        #--------------------- DO NOT MODIFY ------------------------
         self.dh_l = dh_l
         l1,l2,l3,l4,l5 = self.dh_l
-        self.sampling_frequency = sampling_frequency
-        #------- trajectory execution flags -------
-        self.grip_reach_f = False
-        self.put_reach_f = False
         #-------- null space constraints----------
         self.max_joints_limit = max_joints_limit
         self.min_joints_limit = min_joints_limit
         self.mean_joints_limit = (self.max_joints_limit + self.min_joints_limit)/2
         self.max_min_dif_sq = (self.max_joints_limit-self.min_joints_limit)**2
-        self.null_space = null_space
-        self.controller = controller
-        #------- traj generator --------
-        """self.T_prev = np.array([
-            [0,-1,0,0],
-            [-0.0131,0,-0.9999,-1.1196],
-            [0.9999, 0,-0.0131, -0.007],
-            [0,0,0,1]
-        ])"""  #None
-        self.T_prev = None
-        self.prev_position = None
-        self.prev_euler = None
+        #------- trajectory execution flags -------
+        self.grip_reach_f = False
+        self.put_reach_f = False
+        self.completion_f = False
         #-------- click ----------
         self.joint_states = None #[3.14, -1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
         self.posedot = None
@@ -44,12 +34,9 @@ class TrajectoryGenerator():
         self.pose_a = None
         self.joint_states_prev = None #[3.14,-1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
         self.joint_angles_both = None
-        self.k_ = np.array([[2.56e-4,0,0,0,0,0],
-                            [0,0.0004,0,0,0,0],
-                            [0,0,7.11e-4,0,0,0],
-                            [0,0,0,64e-4,0,0],
-                            [0,0,0,0,64e-4,0],
-                            [0,0,0,0,0,64e-4]])
+        self.T_prev = None
+        self.prev_position = None
+        self.prev_euler = None
         # -------screw parameters---------
         #   right arm
         self.omega_r = np.array([
@@ -61,7 +48,6 @@ class TrajectoryGenerator():
             [1,0,0],
             [0,-1,0]
         ])
-
         self.joints_r = np.array([
             [0, -l1, 0],
             [0, -l1-l2, 0],
@@ -87,7 +73,6 @@ class TrajectoryGenerator():
             [-1,0,0],
             [0,-1,0]
         ])
-
         self.joints_l = np.array([
             [0, l1, 0],
             [0, l1+l2, 0],
@@ -103,6 +88,18 @@ class TrajectoryGenerator():
                             [0, 0, -1, l1+l2+l3+l4+l5], 
                             [1, 0, 0, 0], 
                             [0, 0, 0, 1]])
+        #-----------------------------------------------------------------------
+        #-----------------------------------------------------------------------
+        # ------modify accordingly-------
+        self.k_ = np.array([[2.56e-4,0,0,0,0,0],
+                            [0,0.0004,0,0,0,0],
+                            [0,0,7.11e-4,0,0,0],
+                            [0,0,0,64e-4,0,0],
+                            [0,0,0,0,64e-4,0],
+                            [0,0,0,0,0,64e-4]])
+        self.null_space = null_space
+        self.controller = controller
+        self.sampling_frequency = sampling_frequency
     
     #---------- Methods ---------------
     
@@ -535,7 +532,7 @@ class TrajectoryGenerator():
         return eul 
 
     ### ======================== main generator ======================
-    def joints_trajectory(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):
+    def joints_trajectory(self, t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f):
         if t>traj_time:
             t = traj_time
             if not self.completion_f:
@@ -601,10 +598,15 @@ class TrajectoryGenerator():
             self.joint_states_prev = theta
         joint_states_desired = self.integrate_joint_positions(np.array(joint_states_dot_inst).flatten(), self.joint_states_prev, 1/self.sampling_frequency)
         self.joint_states_prev = joint_states_desired
+        if t==0:
+            print(f"-------------Executing trajectory-------------------")
+            print(f"left:{leftarm_f}, right:{rightarm_f} arm final transformation:=> {T_final}")
+        if not leftarm_f and not rightarm_f:
+            joint_states_desired=np.array([0.0 for _ in range(7)])
         return joint_states_desired
         
-    def get_joints(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f):
-        return self.joints_trajectory(t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f)
+    def get_joints(self, t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f):
+        return self.joints_trajectory(t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f)
     
     def get_fk_ee_pose(self, M, screwlist, theta):
         T = self.FKinSpace(M, screwlist, theta)
