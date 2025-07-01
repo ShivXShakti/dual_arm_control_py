@@ -31,10 +31,8 @@ class PositionCommander(Node):
         self.sub = self.create_subscription(darm_msgs.msg.UiStatus, "svaya/ui/status",self.callback,10)
 
 
-        self.obj_reach_l = 10
-        self.obj_reach_r = 20
-        self.leftarm = False
-        self.rightarm= False
+        self.obj_reach_l = 20.0
+        self.obj_reach_r = 20.0
 
         self.T_init_l = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, 0.10555+0.176+0.3+0.32+0.225], #0.10555,0.176,0.3,0.32,0.2251
@@ -64,7 +62,7 @@ class PositionCommander(Node):
             self.get_logger().info(f"Did not receive joint states... trying again!")
             return
         else:
-            if self.t_counter<self.obj.traj_time:
+            if self.t_counter<=self.obj_reach_l:
                 angle = self.joint_state_actual
                 target_angle = np.concatenate((self.obj_l.get_joints(t=self.t_counter, traj_time=self.obj_reach_l, theta=angle, 
                                                      dh_l=self.obj_l.dh_l, T_init=self.T_init_l, T_final=self.T_final_l,leftarm_f=True, rightarm_f=False), 
@@ -99,7 +97,6 @@ class PositionCommander(Node):
                     uicmd_msg.developer_command.command.append(dmsg)
                 self.pub.publish(uicmd_msg)
                 if self.joint_callback_status:
-                    self.get_logger().info(f"---------Execution completed.-------")
                     self.joint_callback_status  = False
                 
                 
