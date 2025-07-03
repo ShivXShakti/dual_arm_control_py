@@ -536,7 +536,7 @@ class TrajectoryGenerator():
         if t>traj_time:
             t = traj_time
             if not self.completion_f:
-                print(f"---- left:{leftarm_f}, right:{rightarm_f} arm trajectory execution complete in {traj_time}.----")
+                #print(f"---- left:{leftarm_f}, right:{rightarm_f} arm trajectory execution complete in {traj_time}.----")
                 self.completion_f = True
             return self.joint_states_prev
 
