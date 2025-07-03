@@ -25,6 +25,7 @@ setup(
             'home_screw_hwc = dual_arm_control_py.home_screw_hwc:main',
             'home_screw_fpc = dual_arm_control_py.home_screw_fpc:main',
             'screw_pick_place_fpc = dual_arm_control_py.screw_pick_place_fpc:main',
+            'tasks_from_csv_fpc = dual_arm_control_py.tasks_from_csv_fpc:main',
 
             'fpc = dual_arm_control_py.fpc:main',
             'fpc_main = dual_arm_control_py.fpc_main:main',

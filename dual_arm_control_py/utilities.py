@@ -1,0 +1,65 @@
+import numpy as np
+from scipy.spatial.transform import Rotation as R
+
+def pose_to_htm(pose):
+    """
+    Convert 6-DOF pose to 4x4 homogeneous transformation matrix.
+    :param x, y, z: translation in meters
+    :param alpha, beta, gamma: rotation in radians (Euler XYZ)
+    :return: 4x4 numpy array (homogeneous transformation matrix)
+    """
+    x, y, z, alpha_d, beta_d, gamma_d = pose
+    alpha = np.deg2rad(alpha_d)
+    beta = np.deg2rad(beta_d)
+    gamma = np.deg2rad(gamma_d)
+    rotation_matrix = R.from_euler('xyz', [alpha, beta, gamma]).as_matrix()
+    T = np.eye(4)
+    T[:3, :3] = rotation_matrix
+    T[:3, 3] = [x, y, z]
+    return T
+
+
+def htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0):
+    """
+    Compare two homogeneous transformation matrices.
+    
+    Args:
+        T1, T2: 4x4 numpy arrays (HTMs)
+        pos_tol: allowable position difference (meters)
+        rot_tol_deg: allowable orientation difference (degrees)
+    
+    Returns:
+        changed (bool): True if difference exceeds tolerance
+        position_error (float): Euclidean distance
+        rotation_error_deg (float): Angle difference in degrees
+    """
+    # Extract translations
+    p1 = T1[:3, 3]
+    p2 = T2[:3, 3]
+    position_error = np.linalg.norm(p1 - p2)
+
+    # Extract rotations
+    R1 = T1[:3, :3]
+    R2 = T2[:3, :3]
+
+    # Relative rotation matrix
+    R_diff = R1.T @ R2
+    angle_error_rad = np.arccos(np.clip((np.trace(R_diff) - 1) / 2, -1.0, 1.0))
+    rotation_error_deg = np.rad2deg(angle_error_rad)
+
+    # Decision
+    changed = position_error > pos_tol or rotation_error_deg > rot_tol_deg
+
+    return changed, position_error, rotation_error_deg
+
+T1 = pose_to_htm([0.1, 0.2, 0.3, 30, 45, 60])
+T2 = pose_to_htm([0.101, 0.199, 0.301, 30.5, 45.5, 60.2])
+
+changed, pos_err, rot_err = htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0)
+
+if changed:
+    print(f"Target has changed! Position error: {pos_err:.4f} m, Rotation error: {rot_err:.2f}°")
+else:
+    print("Target unchanged within tolerance.")
+
+
