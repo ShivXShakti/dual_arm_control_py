@@ -18,6 +18,14 @@ def pose_to_htm(pose):
     T[:3, 3] = [x, y, z]
     return T
 
+def eul2rot(euler_angles):
+    alpha_d, beta_d, gamma_d = euler_angles
+    alpha = np.deg2rad(alpha_d)
+    beta = np.deg2rad(beta_d)
+    gamma = np.deg2rad(gamma_d)
+    rotation_matrix = R.from_euler('xyz', [alpha, beta, gamma]).as_matrix()
+    return rotation_matrix
+
 
 def htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0):
     """
