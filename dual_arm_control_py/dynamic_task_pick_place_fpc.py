@@ -45,7 +45,8 @@ class PositionCommander(Node):
         self.dh_l = self.obj_r.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
         self.t_counter = 0.0
-        self.pose_pick = None
+        self.pose_pick_l = None
+        self.pose_pick_r = None
         self.pose_place = None
         self.T_init_l = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, l1+l2+l3+l4+l5], 
@@ -93,10 +94,12 @@ class PositionCommander(Node):
         self.fk_ee_pose_plot = True
         self.desired_ee_pose_plot = True
 
+        self.save_joint_traj = False
+
 
         ###     TASKS  
-        self.T_1l = pose_to_htm(self.pose_pick)
-        self.T_1r = pose_to_htm(self.pose_pick)
+        self.T_1l = None
+        self.T_1r = None
         self.T_2l = np.array([[0, -1, 0, l4+l5], 
                                  [0, 0, -1, 0.6], 
                                  [1, 0, 0, -l3], 
@@ -117,8 +120,10 @@ class PositionCommander(Node):
         self.get_logger().info(f"Received tasks: {row_dict}")
 
         # Assign each row to its own variable
-        self.pose_pick = row_dict.get("task1", [])
-        self.pose_place = row_dict.get("task2", [])
+        self.pose_pick_l = row_dict.get("task1", [])
+        self.pose_pick_r = row_dict.get("task2", [])
+        self.T_1l = pose_to_htm(self.pose_pick_l)
+        self.T_1r = pose_to_htm(self.pose_pick_r)
         
 
     def both_arm_cmd(self, t_counter, ordered_positions, goal_time_l,  T_init_l, T_final_l, goal_time_r, T_init_r, T_final_r, leftarm=True, rightarm=True):
@@ -166,7 +171,7 @@ class PositionCommander(Node):
         return joints
 
     def timer_callback(self):
-        if self.ordered_positions or self.pose_pick or self.pose_place is None:
+        if self.ordered_positions is None or self.pose_pick_r is None or self.T_1r is None:
             return
         if self.t_counter<=self.total_time:
             self.traj_status = True
@@ -194,41 +199,10 @@ class PositionCommander(Node):
                 joints = self.prev_joints
                 msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], 0.0, 0.0]
                 self.publisher_.publish(msg)
-            
-            """if self.fk_ee_pose_plot:
-                msg_pose = TrajStatus()
-                pose_l = self.obj_l.get_fk_ee_pose(self.obj_l.M_el, self.obj_l.screwlist_l, [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6]])
-                pose_r = self.obj_r.get_fk_ee_pose(self.obj_r.M_er, self.obj_r.screwlist_r, [joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13]])
-                pose_ee = np.concatenate((pose_l, pose_r))
-                self.prev_pose_ee = pose_ee
-                msg_pose.status = self.traj_status
-                msg_pose.data.data = [pose_ee[0], pose_ee[1], pose_ee[2], pose_ee[3], pose_ee[4], pose_ee[5],pose_ee[6], pose_ee[7], pose_ee[8], pose_ee[9], pose_ee[10], pose_ee[11]]
-                self.publisher_ee.publish(msg_pose)
-            if self.desired_ee_pose_plot:
-                msg_posed = TrajStatus()
-                msg_posed.status = self.traj_status
-                posed_l=self.obj_l.get_desired_ee_pose(t=self.t_counter, traj_time=self.total_time, T_init=self.T_init_l, T_final=self.T_final_l)
-                posed_r=self.obj_r.get_desired_ee_pose(t=self.t_counter, traj_time=self.total_time, T_init=self.T_init_r, T_final=self.T_final_r)
-                posed_ee = np.concatenate((posed_l, posed_r))
-                self.prev_posed_ee = posed_ee
-                msg_posed.data.data = [posed_ee[0], posed_ee[1], posed_ee[2], posed_ee[3], posed_ee[4], posed_ee[5], posed_ee[6], posed_ee[7], posed_ee[8], posed_ee[9], posed_ee[10], posed_ee[11]]
-                self.publisher_ee_d.publish(msg_posed)"""
             self.t_counter += 1/self.sampling_frequency
         else:
             if self.traj_status:
                 self.traj_status = False
-                """if self.fk_ee_pose_plot:
-                    msg_pose = TrajStatus()
-                    msg_pose.status = self.traj_status
-                    msg_pose.data.data = [self.prev_pose_ee[0], self.prev_pose_ee[1], self.prev_pose_ee[2], self.prev_pose_ee[3], self.prev_pose_ee[4], self.prev_pose_ee[5], self.prev_pose_ee[6],
-                                          self.prev_pose_ee[7], self.prev_pose_ee[8], self.prev_pose_ee[9], self.prev_pose_ee[10], self.prev_pose_ee[11]]
-                    self.publisher_ee.publish(msg_pose)
-                if self.desired_ee_pose_plot:
-                    msg_posed = TrajStatus()
-                    msg_posed.status = self.traj_status
-                    msg_posed.data.data = [self.prev_posed_ee[0], self.prev_posed_ee[1], self.prev_posed_ee[2], self.prev_posed_ee[3], self.prev_posed_ee[4], self.prev_posed_ee[5], self.prev_posed_ee[6],
-                                           self.prev_posed_ee[7], self.prev_posed_ee[8], self.prev_posed_ee[9], self.prev_posed_ee[10], self.prev_posed_ee[11]]
-                    self.publisher_ee_d.publish(msg_posed)"""
                 print(f"---------Traj status: {self.traj_status} => Execution completed.----------")
             msg = Float64MultiArray()
             joints = self.prev_joints

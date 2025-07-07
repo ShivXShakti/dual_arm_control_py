@@ -1,30 +1,34 @@
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-def pose_to_htm(pose):
+def pose_to_htm(pose, seq='XYZ', degrees = True):
     """
     Convert 6-DOF pose to 4x4 homogeneous transformation matrix.
     :param x, y, z: translation in meters
     :param alpha, beta, gamma: rotation in radians (Euler XYZ)
     :return: 4x4 numpy array (homogeneous transformation matrix)
     """
-    x, y, z, alpha_d, beta_d, gamma_d = pose
-    alpha = np.deg2rad(alpha_d)
-    beta = np.deg2rad(beta_d)
-    gamma = np.deg2rad(gamma_d)
-    rotation_matrix = R.from_euler('xyz', [alpha, beta, gamma]).as_matrix()
+    x, y, z, alpha, beta, gamma = pose
+    
+    rotation_matrix = R.from_euler(seq, [alpha, beta, gamma], degrees=degrees).as_matrix()
     T = np.eye(4)
     T[:3, :3] = rotation_matrix
     T[:3, 3] = [x, y, z]
     return T
 
-def eul2rot(euler_angles):
-    alpha_d, beta_d, gamma_d = euler_angles
-    alpha = np.deg2rad(alpha_d)
-    beta = np.deg2rad(beta_d)
-    gamma = np.deg2rad(gamma_d)
-    rotation_matrix = R.from_euler('xyz', [alpha, beta, gamma]).as_matrix()
+def eul2rot(euler_angles, seq='XYZ', degrees = False):
+    alpha, beta, gamma = euler_angles
+    
+    rotation_matrix = R.from_euler(seq, [alpha, beta, gamma], degrees=degrees).as_matrix()
     return rotation_matrix
+def rot2eul(rot_matrix, seq='XYZ', degrees = False):
+        """
+        Convert rotation matrix to Euler angles.
+        Uses scipy's spatial transform for high efficiency.
+        """
+        rotation = R.from_matrix(rot_matrix)
+        eul = rotation.as_euler(seq, degrees=degrees)
+        return eul 
 
 
 def htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0):
@@ -60,7 +64,7 @@ def htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0):
 
     return changed, position_error, rotation_error_deg
 
-T1 = pose_to_htm([0.1, 0.2, 0.3, 30, 45, 60])
+"""T1 = pose_to_htm([0.1, 0.2, 0.3, 30, 45, 60])
 T2 = pose_to_htm([0.101, 0.199, 0.301, 30.5, 45.5, 60.2])
 
 changed, pos_err, rot_err = htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0)
@@ -68,6 +72,6 @@ changed, pos_err, rot_err = htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0
 if changed:
     print(f"Target has changed! Position error: {pos_err:.4f} m, Rotation error: {rot_err:.2f}°")
 else:
-    print("Target unchanged within tolerance.")
+    print("Target unchanged within tolerance.")"""
 
 
