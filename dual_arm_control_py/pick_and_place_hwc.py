@@ -13,13 +13,6 @@ import threading
 class PositionCommander(Node):
     def __init__(self):
         super().__init__('position_commander')
-        self.sampling_frequency = 100    
-        self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
-        self.obj = TrajectoryGenerator()
-        self.t_counter = 0.0
-        self.js_prev = None
-        self.joint_state_actual = np.zeros((14,))
-
         #### hwc
         self.status = darm_msgs.msg.UiStatus()
         self.obj = TrajectoryGenerator()
@@ -29,6 +22,14 @@ class PositionCommander(Node):
         self.gripper_cmd_pub_ = self.create_publisher(gripper_msgs.msg.TesolloCommand,"/svaya/ui/gripper/command",10)
         self.gripper_status_sub_ = self.create_subscription(gripper_msgs.msg.TesolloStatus, "/svaya/ui/gripper/status",self.GripperStatusCallback,10)
         self.gripper_callback_status = False
+
+        self.sampling_frequency = 100    
+        self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
+        self.obj = TrajectoryGenerator()
+        self.t_counter = 0.0
+        self.js_prev = None
+        self.joint_state_actual = np.zeros((14,))
+        
         self.obj_reach_t = 20
         self.obj_put_t = 10
         self.goal_t = 10

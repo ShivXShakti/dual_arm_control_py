@@ -11,7 +11,7 @@ import pandas as pd
 
 
 class TrajectoryGenerator():
-    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251], controller = True, null_space = True,
+    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106], controller = True, null_space = True,
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), 
                 min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
         #------------------------------------------------------------
@@ -97,6 +97,12 @@ class TrajectoryGenerator():
                             [0,0,0,64e-4,0,0],
                             [0,0,0,0,64e-4,0],
                             [0,0,0,0,0,64e-4]])
+        """self.k_ = np.array([[0.002,0,0,0,0,0],
+                            [0,0.004,0,0,0,0],
+                            [0,0,0.0178,0,0,0],
+                            [0,0,0,1.777,0,0],
+                            [0,0,0,0,1.777,0],
+                            [0,0,0,0,0,1.777]])"""
         self.null_space = null_space
         self.controller = controller
         self.sampling_frequency = sampling_frequency

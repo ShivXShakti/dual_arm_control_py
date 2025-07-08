@@ -28,8 +28,8 @@ class PositionCommander(Node):
         self.prev_pose_ee = None
         self.prev_posed_ee = None
         self.sampling_frequency = 100
-        self.obj_r = TrajectoryGenerator(controller=True, null_space=True, sampling_frequency=self.sampling_frequency)
-        self.obj_l = TrajectoryGenerator(controller=True, null_space=True, sampling_frequency=self.sampling_frequency)
+        self.obj_r = TrajectoryGenerator(controller=False, null_space=True, sampling_frequency=self.sampling_frequency)
+        self.obj_l = TrajectoryGenerator(controller=False, null_space=True, sampling_frequency=self.sampling_frequency)
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.dh_l = self.obj_r.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -54,7 +54,7 @@ class PositionCommander(Node):
                                  [0, 0, 1, -l3-l4-l5], 
                                  [0, 0, 0, 1]])"""
         #obj
-        self.T_final_l = np.array([[0, 0.866, -0.5, l4+l5], 
+        self.T_final_l = np.array([[0, 0.866, -0.5, l4], 
                                  [0, 0.5, 0.866, 0.45], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
@@ -68,7 +68,7 @@ class PositionCommander(Node):
                                  [0, 0, -1, -l3-l4-l5], 
                                  [0, 0, 0, 1]])"""
         #obj
-        self.T_final_r = np.array([[0, 0.866, 0.5, l4+l5], 
+        self.T_final_r = np.array([[0, 0.866, 0.5, l4], 
                                  [0, -0.5, 0.866, -0.45], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])

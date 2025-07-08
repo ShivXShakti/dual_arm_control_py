@@ -11,7 +11,7 @@ import pandas as pd
 
 
 class TrajectoryGenerator():
-    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251],controller = True, null_space=True,
+    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106],controller = True, null_space=True,
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), 
                 min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
         self.traj_status = True
@@ -38,12 +38,12 @@ class TrajectoryGenerator():
         self.pose_a = None
         self.joint_states_prev = None #[3.14,-1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
         self.joint_angles_both = None
-        self.k_ = np.array([[0.00017,0,0,0,0,0],
-                            [0,0.0004,0,0,0,0],
-                            [0,0,0.0016,0,0,0],
-                            [0,0,0,0.16,0,0],
-                            [0,0,0,0,0.16,0],
-                            [0,0,0,0,0,0.16]])
+        self.k_ = np.array([[0.002,0,0,0,0,0],
+                            [0,0.004,0,0,0,0],
+                            [0,0,0.0178,0,0,0],
+                            [0,0,0,1.777,0,0],
+                            [0,0,0,0,1.777,0],
+                            [0,0,0,0,0,1.777]])
     
     #---------- Methods ---------------
     def rot2eul(self,rot_matrix, seq='XYZ'):
@@ -264,7 +264,7 @@ class TrajectoryGenerator():
         return np.concatenate((angles, position)), T
 
 
-    def joints_trajectory(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f, traj_type):
+    def joints_trajectory(self, t, traj_time, theta, dh_l, T_init, T_final, leftarm_f, rightarm_f, traj_type="straight"):
         """ Generate smooth trajectory using the exponential matrix method. """
         if t>traj_time:
             t = traj_time
