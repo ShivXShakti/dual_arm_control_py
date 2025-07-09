@@ -30,6 +30,8 @@ setup(
             'angles_from_csv_fpc = dual_arm_control_py.angles_from_csv_fpc:main',
             'screw_cylinder_hole_fpc = dual_arm_control_py.screw_cylinder_hole_fpc:main',
             'dh_cylinder_hole_fpc = dual_arm_control_py.dh_cylinder_hole_fpc:main',
+            'screw_cylinder_pickplace_fpc = dual_arm_control_py.screw_cylinder_pickplace_fpc:main',
+            'screw_bottle_insert_fpc = dual_arm_control_py.screw_bottle_insert_fpc:main',         
 
             'fpc = dual_arm_control_py.fpc:main',
             'fpc_main = dual_arm_control_py.fpc_main:main',
