@@ -31,6 +31,7 @@ setup(
             'screw_cylinder_hole_fpc = dual_arm_control_py.screw_cylinder_hole_fpc:main',
             'dh_cylinder_hole_fpc = dual_arm_control_py.dh_cylinder_hole_fpc:main',
             'screw_cylinder_pickplace_fpc = dual_arm_control_py.screw_cylinder_pickplace_fpc:main',
+            'screw_box_pickplace_fpc = dual_arm_control_py.screw_box_pickplace_fpc:main',
             'screw_bottle_insert_fpc = dual_arm_control_py.screw_bottle_insert_fpc:main',         
 
             'fpc = dual_arm_control_py.fpc:main',
