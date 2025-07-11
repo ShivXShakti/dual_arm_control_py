@@ -33,8 +33,8 @@ class PositionCommander(Node):
         self.t_counter = 0.0
         self.js_prev = None
         self.joint_state_actual = np.zeros((14,))
-        self.obj_r = TrajectoryGenerator(controller=False, null_space=True, sampling_frequency=self.sampling_frequency)
-        self.obj_l = TrajectoryGenerator(controller=False, null_space=True, sampling_frequency=self.sampling_frequency)
+        self.obj_r = TrajectoryGenerator(controller=True, null_space=True, sampling_frequency=self.sampling_frequency)
+        self.obj_l = TrajectoryGenerator(controller=True, null_space=True, sampling_frequency=self.sampling_frequency)
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.dh_l = self.obj_r.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -53,12 +53,12 @@ class PositionCommander(Node):
                                  [0, 0, 0, 1]])
         
         self.T_pre_grasp_l = np.array([[0, 0.7071, -0.7071, 0.4], 
-                                 [0, 0.7071, 0.7071, l1+l2+0.2], 
-                                 [1, 0, 0, -l3-0.1], 
+                                 [0, 0.7071, 0.7071, l1+l2], 
+                                 [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
         self.T_pre_grasp_r = np.array([[0, 0.7071, 0.7071, 0.4], 
-                                 [0, -0.7071, 0.7071, -l1-l2-0.2], 
-                                 [1, 0, 0, -l3-0.1], 
+                                 [0, -0.7071, 0.7071, -l1-l2], 
+                                 [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
         self.T_post_grasp_l = np.array([[0, 0.7071, -0.7071, 0.5], 
                                  [0, 0.7071, 0.7071, l1+l2], 
@@ -74,8 +74,8 @@ class PositionCommander(Node):
                                  [0, -1, 0, -l3], 
                                  [0, 0, 0, 1]])
         self.T_pre_place_r = np.array([[0, 0, 1, l4+l5], 
-                                 [-1, 0, 0, -l1-l2-l3], 
-                                 [0, -1, 0, -l3], 
+                                 [1, 0, 0, -l1-l2-l3], 
+                                 [0, 1, 0, -l3-0.02], 
                                  [0, 0, 0, 1]])
         self.T_post_place_l = self.T_pre_place_l
         self.T_post_place_r = self.T_pre_place_r
@@ -124,11 +124,11 @@ class PositionCommander(Node):
         
         self.T_2l = np.array([[0, 0, -1, l4+l5], 
                                  [1, 0, 0, l1], 
-                                 [0, -1, 0, -l3], 
+                                 [0, -1, 0, -l3-0.02], 
                                  [0, 0, 0, 1]])
         self.T_2r = np.array([[0, 0, 1, l4+l5], 
-                                 [-1, 0, 0, -l1], 
-                                 [0, -1, 0, -l3], 
+                                 [1, 0, 0, -l1], 
+                                 [0, 1, 0, -l3], 
                                  [0, 0, 0, 1]])
         
 

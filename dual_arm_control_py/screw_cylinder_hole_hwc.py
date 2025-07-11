@@ -336,7 +336,7 @@ class PositionCommander(Node):
                     joints = np.concatenate((np.array([0.0 for _ in range(7)]), np.array([0.0 for _ in range(7)])))
                 self.prev_joints = joints
             
-            #------ Pose-------
+            #------ Pose------- 
             elif self.t_counter <= self.tc2:
                 if self.t_counter<=self.tc1+1/self.sampling_frequency:
                     self.get_logger().info(f"Reaching grasp pose ...")
