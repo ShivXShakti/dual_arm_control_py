@@ -8,7 +8,6 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 from sensor_msgs.msg import JointState
 import numpy as np
 import pandas as pd
-from dualarm_custom_msgs.msg import TrajStatus 
 import time
 
 class PositionCommander(Node):
