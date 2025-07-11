@@ -60,24 +60,30 @@ class PositionCommander(Node):
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
         self.T_post_grasp_l = np.array([[0, 0.7071, -0.7071, 0.5], 
-                                 [0, 0.7071, 0.7071, l1+l2], 
+                                 [0, 0.7071, 0.7071, l1+l2-0.1], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
         self.T_post_grasp_r = np.array([[0, 0.7071, 0.7071, 0.5], 
-                                 [0, -0.7071, 0.7071, -l1-l2], 
+                                 [0, -0.7071, 0.7071, -l1-l2+0.1], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
         
-        self.T_pre_place_l = np.array([[0, 0, -1, l4+l5], 
-                                 [1, 0, 0, l1+l2+l3], 
-                                 [0, -1, 0, -l3], 
+        self.T_pre_place_l = np.array([[0, 0.7071, -0.7071, 0.6], 
+                                 [0, 0.7071, 0.7071, l1+l2], 
+                                 [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
-        self.T_pre_place_r = np.array([[0, 0, 1, l4+l5], 
-                                 [1, 0, 0, -l1-l2-l3], 
-                                 [0, 1, 0, -l3+0.08], 
+        self.T_pre_place_r = np.array([[0, 0.7071, 0.7071, 0.6], 
+                                 [0, -0.7071, 0.7071, -l1-l2+0.2], 
+                                 [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
-        self.T_post_place_l = self.T_pre_place_l
-        self.T_post_place_r = self.T_pre_place_r
+        self.T_post_place_l = np.array([[0, 0.7071, -0.7071, 0.6], 
+                                 [0, 0.7071, 0.7071, l1+l2], 
+                                 [1, 0, 0, -l3], 
+                                 [0, 0, 0, 1]])
+        self.T_post_place_r = np.array([[0, 0.7071, 0.7071, 0.6], 
+                                 [0, -0.7071, 0.7071, -l1-l2+0.2], 
+                                 [1, 0, 0, -l3], 
+                                 [0, 0, 0, 1]])
         
         self.gripper_cl = [-3.1, 2.7, 103, 40.3,
                            -4.2, 14.8, 105.1, 40.3,
@@ -113,28 +119,28 @@ class PositionCommander(Node):
         self.grasp_t = 2
         self.total_time= self.tc7
         self.leftarm = True
-        self.rightarm= False
+        self.rightarm= True
         self.grasp_fcl = False
         self.grasp_fol = False
         self.grasp_fcr = False
         self.grasp_for = False
         
         self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
-                                 [0, 0.7071, 0.7071, l1+l2], 
+                                 [0, 0.7071, 0.7071, l1+l2-0.1], 
                                  [1, 0, 0, -l3-0.15], 
                                  [0, 0, 0, 1]])
         self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
-                                 [0, -0.7071, 0.7071, -l1-l2], 
+                                 [0, -0.7071, 0.7071,-l1-l2+0.1], 
                                  [1, 0, 0, -l3-0.15], 
                                  [0, 0, 0, 1]])
         
-        self.T_2l = np.array([[0, 0, -1, l4+l5], 
-                                 [1, 0, 0, 0.1], 
-                                 [0, -1, 0, -l3-0.02], 
+        self.T_2l = np.array([[0, 0.7071, -0.7071, 0.6], 
+                                 [0, 0.7071, 0.7071, l1+l2], 
+                                 [1, 0, 0, -l3-0.15], 
                                  [0, 0, 0, 1]])
-        self.T_2r = np.array([[0, 0, 1, l4+l5+0.01], 
-                                 [1, 0, 0, -0.1], 
-                                 [0, 1, 0, -l3+0.08], 
+        self.T_2r =  np.array([[0, 0.7071, 0.7071, 0.6], 
+                                 [0, -0.7071, 0.7071, -l1-l2+0.2], 
+                                 [1, 0, 0, -l3-0.15], 
                                  [0, 0, 0, 1]])
 
     def js_callback(self, msg):
