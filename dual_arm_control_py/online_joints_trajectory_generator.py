@@ -425,7 +425,7 @@ class TrajectoryGenerator():
             print("previous pose is none")
             self.joint_states_prev = theta
         joint_states_desired = self.integrate_joint_positions(np.array(joint_states_dot_inst).flatten(), self.joint_states_prev, 1/self.sampling_frequency)
-        joint_angles_both = np.concatenate((joint_states_desired, joint_states_desired))
+        joint_angles_both = np.concatenate((np.array([0.0 for _ in range(7)]), joint_states_desired))
         self.joint_states_prev = joint_states_desired
         self.joint_angles_both = joint_angles_both
         if t==0:

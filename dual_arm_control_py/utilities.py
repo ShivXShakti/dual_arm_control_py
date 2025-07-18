@@ -1,5 +1,7 @@
 import numpy as np
 from scipy.spatial.transform import Rotation as R
+import csv
+import os
 
 def pose_to_htm(pose, seq='XYZ', degrees = True):
     """
@@ -63,6 +65,15 @@ def htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0):
     changed = position_error > pos_tol or rotation_error_deg > rot_tol_deg
 
     return changed, position_error, rotation_error_deg
+def csv_create_save(file_path, data):
+     if not os.path.exists(file_path):
+            with open(file_path, mode='w', newline='') as file:
+                writer = csv.writer(file)
+                writer.writerow(['pose_{}'.format(i) for i in range(6)])
+     
+     with open(file_path, mode='a', newline='') as file:
+                    writer = csv.writer(file)
+                    writer.writerow(data)
 
 """T1 = pose_to_htm([0.1, 0.2, 0.3, 30, 45, 60])
 T2 = pose_to_htm([0.101, 0.199, 0.301, 30.5, 45.5, 60.2])

@@ -66,6 +66,12 @@ class PositionCommander(Node):
                                  [0, -1, 0, -0.6], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
+        self.gripper_cl = [-3.1, 2.7, 103, 40.3,
+                           -4.2, 14.8, 105.1, 40.3,
+                           -1.4, -7.0, 104.3, 42.5]
+        self.gripper_cr = [-3.1, 2.7, 103, 40.3,
+                           -4.2, 14.8, 105.1, 40.3,
+                           -1.4, -7.0, 104.3, 42.5]
     def listener_callback(self, msg):
         name_to_position = dict(zip(msg.name, msg.position))
         self.ordered_positions = [name_to_position.get(self.joint_names[i], float('nan')) for i in range(len(self.joint_names))]
@@ -74,7 +80,7 @@ class PositionCommander(Node):
         if self.ordered_positions is None:
             return
         
-        else:
+        else: 
             if self.t_counter < self.obj_reach_t:
                 msg = Float64MultiArray()
                 joints = self.obj.get_joints(t=self.t_counter, traj_time=self.obj_reach_t, theta=[self.ordered_positions[7], self.ordered_positions[8], self.ordered_positions[9], self.ordered_positions[10], self.ordered_positions[11], self.ordered_positions[12], self.ordered_positions[13]], dh_l=self.obj.dh_l, T_init=self.T_init, T_final=self.T_obj)
@@ -87,7 +93,14 @@ class PositionCommander(Node):
                     traj.joint_names = ["L_F1M1", "L_F1M2", "L_F1M3", "L_F1M4", "L_F2M1", "L_F2M2", "L_F2M3", "L_F2M4", "L_F3M1", "L_F3M2", "L_F3M3", "L_F3M4", 
                             "R_F1M1", "R_F1M2", "R_F1M3", "R_F1M4", "R_F2M1", "R_F2M2", "R_F2M3", "R_F2M4", "R_F3M1", "R_F3M2", "R_F3M3", "R_F3M4"]  # Replace with your actual joint name
                     point = JointTrajectoryPoint()
-                    point.positions = [0.9]*24
+                    langle = np.deg2rad([-2.9,3.1,86,35.5,
+                            -2.8,11.6,87.7,37.7,
+                            -1.5,-6.4,90,40.2])
+                    rangle = np.deg2rad([-2.9,3.1,86,35.5,
+                                -2.8,11.6,87.7,37.7,
+                                -1.5,-6.4,90,40.2])
+                    angles = np.concatenate((langle,rangle))
+                    point.positions = [angles[i] for i in range(len(angles))]
                     point.time_from_start.sec = 1
                     traj.points.append(point)
                     self.gripper_publisher_.publish(traj)
@@ -106,7 +119,10 @@ class PositionCommander(Node):
                 traj.joint_names = ["L_F1M1", "L_F1M2", "L_F1M3", "L_F1M4", "L_F2M1", "L_F2M2", "L_F2M3", "L_F2M4", "L_F3M1", "L_F3M2", "L_F3M3", "L_F3M4", 
                         "R_F1M1", "R_F1M2", "R_F1M3", "R_F1M4", "R_F2M1", "R_F2M2", "R_F2M3", "R_F2M4", "R_F3M1", "R_F3M2", "R_F3M3", "R_F3M4"]  # Replace with your actual joint name
                 point = JointTrajectoryPoint()
-                point.positions = [0.9]*24
+                langle = [0.0]*12
+                rangle = [0.0]*12
+                angles = np.concatenate((langle,rangle))
+                point.positions = [angles[i] for i in range(len(angles))]
                 point.time_from_start.sec = 1
                 traj.points.append(point)
                 self.gripper_publisher_.publish(traj)

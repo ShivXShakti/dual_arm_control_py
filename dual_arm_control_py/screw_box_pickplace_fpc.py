@@ -99,11 +99,11 @@ class PositionCommander(Node):
 
         self.t1l=10
         self.t1r=10
-        self.t_offset = 10
+        self.t_offset = 3
         self.grasp_offset_t = 2
         self.return_t=10
-        self.t2l=10
-        self.t2r=10
+        self.t2l=5
+        self.t2r=5
         self.t3l=10
         self.t3r=10
 

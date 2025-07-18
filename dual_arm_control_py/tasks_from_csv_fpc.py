@@ -87,7 +87,7 @@ class PositionCommander(Node):
         self.t2r=10
         self.grasp_t = 2
         self.total_time= max(self.t1l, self.t1r)
-        self.leftarm = False
+        self.leftarm = True
         self.rightarm= True
         self.grasp_fc = False
         self.grasp_fo = False

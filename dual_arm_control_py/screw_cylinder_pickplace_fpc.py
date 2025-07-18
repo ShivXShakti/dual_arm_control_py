@@ -91,13 +91,13 @@ class PositionCommander(Node):
 
         #--------- MODIFY ACCORDINGLY-----------------
 
-        self.t1l=10
-        self.t1r=10
-        self.t_offset = 10
+        self.t1l=5
+        self.t1r=5
+        self.t_offset = 5
         self.grasp_offset_t = 2
         self.return_t=10
-        self.t2l=10
-        self.t2r=10
+        self.t2l=5
+        self.t2r=5
         self.t3l=10
         self.t3r=10
 
@@ -232,9 +232,7 @@ class PositionCommander(Node):
     def timer_callback(self):
         if self.joint_state_actual is None:
             return
-        if self.t_counter>=self.tc6:
-            self.hold_arms(js_prev=self.prev_joints)
-            return
+       
         if self.t_counter<=self.total_time:
             self.traj_status = True
             angle = self.joint_state_actual
