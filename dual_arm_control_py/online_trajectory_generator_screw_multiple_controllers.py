@@ -662,8 +662,37 @@ class TrajectoryGenerator():
         eul = rotation.as_euler(seq, degrees=False)
         return eul 
 
+    def fk(self):
+        if leftarm_f:
+            q_dot_constraints=q_dot_constraints[0:7]
+            theta = theta[0:7]
+            if self.ref_frame == "body":
+                J = self.JacobianBody(self.screwlist_l, theta) # 6x7
+                T_actual = self.FKinBody(self.M_el, self.screwlist_l, theta)  # [position, orientation]
+            else:
+                J = self.JacobianSpace(self.screwlist_l, theta)
+                T_actual = self.FKinSpace(self.M_el, self.screwlist_l, theta)  # [position, orientation]
+            if T_actual is None:
+                logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
+                return
+        elif rightarm_f:
+            theta = theta[7:14]
+            q_dot_constraints=q_dot_constraints[7:14]
+            if self.ref_frame == "body":
+                J = self.JacobianBody(self.screwlist_r, theta) # 6x7
+                T_actual = self.FKinBody(self.M_er, self.screwlist_r, theta)  # [position, orientation]
+            else:
+                J = self.JacobianSpace(self.screwlist_r, theta)
+                T_actual = self.FKinSpace(self.M_er, self.screwlist_r, theta)  # [position, orientation]
+            
+            if T_actual is None:
+                logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
+                return
+        else:
+            logging.warning("Please mention leftarm_f or rightarm_f->rightarm_f:False/True")
+            return
     ### ======================== main generator ======================
-    def joints_trajectory(self, t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f):
+    def joints_trajectory_pre(self, t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f):
         if t>traj_time:
             t = traj_time
             if not self.completion_f:
@@ -697,34 +726,7 @@ class TrajectoryGenerator():
         #---------- Null space condition----------
         q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
 
-        if leftarm_f:
-            q_dot_constraints=q_dot_constraints[0:7]
-            theta = theta[0:7]
-            if self.ref_frame == "body":
-                J = self.JacobianBody(self.screwlist_l, theta) # 6x7
-                T_actual = self.FKinBody(self.M_el, self.screwlist_l, theta)  # [position, orientation]
-            else:
-                J = self.JacobianSpace(self.screwlist_l, theta)
-                T_actual = self.FKinSpace(self.M_el, self.screwlist_l, theta)  # [position, orientation]
-            if T_actual is None:
-                logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
-                return
-        elif rightarm_f:
-            theta = theta[7:14]
-            q_dot_constraints=q_dot_constraints[7:14]
-            if self.ref_frame == "body":
-                J = self.JacobianBody(self.screwlist_r, theta) # 6x7
-                T_actual = self.FKinBody(self.M_er, self.screwlist_r, theta)  # [position, orientation]
-            else:
-                J = self.JacobianSpace(self.screwlist_r, theta)
-                T_actual = self.FKinSpace(self.M_er, self.screwlist_r, theta)  # [position, orientation]
-            
-            if T_actual is None:
-                logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
-                return
-        else:
-            logging.warning("Please mention leftarm_f or rightarm_f->rightarm_f:False/True")
-            return
+        
         JJT = J.T @ J    ## 7x7
         JJT_ = JJT + 0.001*np.eye(7)
         if np.linalg.det(JJT_) != 0:
@@ -734,7 +736,7 @@ class TrajectoryGenerator():
         
         if self.joint_states_prev is None:
             self.joint_states_prev = theta
-        joint_states_desired = self.integrate_joint_positions(np.array(self.controller(None)).flatten(), self.joint_states_prev, 1/self.sampling_frequency)
+        joint_states_desired = self.integrate_joint_positions(np.array(self.controller(JJT_inv, T_actual, T_instant, posedot, q_dot_constraints, J, offset_error)).flatten(), self.joint_states_prev, 1/self.sampling_frequency)
         self.joint_states_prev = joint_states_desired
         if t==0:
             print(f"-------------Executing trajectory-------------------")
