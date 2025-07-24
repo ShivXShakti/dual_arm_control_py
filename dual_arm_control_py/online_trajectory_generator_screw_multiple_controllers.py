@@ -662,15 +662,13 @@ class TrajectoryGenerator():
         eul = rotation.as_euler(seq, degrees=False)
         return eul 
 
-    def fk(self):
+    def fk(self, leftarm_f, rightarm_f, q_dot_constraints, theta):
         if leftarm_f:
             q_dot_constraints=q_dot_constraints[0:7]
             theta = theta[0:7]
             if self.ref_frame == "body":
-                J = self.JacobianBody(self.screwlist_l, theta) # 6x7
                 T_actual = self.FKinBody(self.M_el, self.screwlist_l, theta)  # [position, orientation]
             else:
-                J = self.JacobianSpace(self.screwlist_l, theta)
                 T_actual = self.FKinSpace(self.M_el, self.screwlist_l, theta)  # [position, orientation]
             if T_actual is None:
                 logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
@@ -679,10 +677,8 @@ class TrajectoryGenerator():
             theta = theta[7:14]
             q_dot_constraints=q_dot_constraints[7:14]
             if self.ref_frame == "body":
-                J = self.JacobianBody(self.screwlist_r, theta) # 6x7
                 T_actual = self.FKinBody(self.M_er, self.screwlist_r, theta)  # [position, orientation]
             else:
-                J = self.JacobianSpace(self.screwlist_r, theta)
                 T_actual = self.FKinSpace(self.M_er, self.screwlist_r, theta)  # [position, orientation]
             
             if T_actual is None:
@@ -691,6 +687,7 @@ class TrajectoryGenerator():
         else:
             logging.warning("Please mention leftarm_f or rightarm_f->rightarm_f:False/True")
             return
+        return T_actual
     ### ======================== main generator ======================
     def joints_trajectory_pre(self, t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f):
         if t>traj_time:

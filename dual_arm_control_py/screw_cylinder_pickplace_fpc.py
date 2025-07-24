@@ -10,6 +10,8 @@ import numpy as np
 import pandas as pd
 from dualarm_custom_msgs.msg import TrajStatus 
 import time
+from dual_arm_control_py.utilities import csv_create_save
+
 
 class PositionCommander(Node):
     def __init__(self):
@@ -116,6 +118,8 @@ class PositionCommander(Node):
         self.grasp_fol = False
         self.grasp_fcr = False
         self.grasp_for = False
+        self.save_js = True
+        self.file_path_js = "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/cylinder_pick_place.csv"
         
         self.T_1l = np.array([[0, -1, 0, 0.3], 
                                  [1, 0, 0, 0.45], 
@@ -236,6 +240,8 @@ class PositionCommander(Node):
         if self.t_counter<=self.total_time:
             self.traj_status = True
             angle = self.joint_state_actual
+            if self.save_js:
+                csv_create_save(self.file_path_js, angle)
             
             #############  TASK 1 ###################
             #------ Pre pose--------

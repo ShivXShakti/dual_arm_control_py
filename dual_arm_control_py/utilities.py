@@ -65,11 +65,11 @@ def htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0):
     changed = position_error > pos_tol or rotation_error_deg > rot_tol_deg
 
     return changed, position_error, rotation_error_deg
-def csv_create_save(file_path, data):
+def csv_create_save(file_path, data, n_col=14):
      if not os.path.exists(file_path):
             with open(file_path, mode='w', newline='') as file:
                 writer = csv.writer(file)
-                writer.writerow(['pose_{}'.format(i) for i in range(6)])
+                writer.writerow(['j_{}'.format(i) for i in range(n_col)])
      
      with open(file_path, mode='a', newline='') as file:
                     writer = csv.writer(file)
