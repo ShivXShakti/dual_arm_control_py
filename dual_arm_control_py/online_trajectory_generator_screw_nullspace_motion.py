@@ -952,4 +952,19 @@ if __name__== "__main__":
                                 [0, 0, -1, -l3-l4-l5], 
                                 [0, 0, 0, 1]])
     print(obj.cal_q_dot_constraints(0.1, 4,[0.1 for _ in range(14)],f='nullbody'))
+
+vec_r = position_act - center.reshape(3, 1)
+vec_hat_r = vec_r / np.linalg.norm(vec_r)
+plane = np.array([1, 0, 0])
+tan_vec_r = np.cross(plane, vec_hat_r.flatten())
+tan_vec_r = tan_vec_r.reshape(3, 1)
+
+error_r = position_inst - position_act.reshape(3, 1)
+dot_error = np.dot(error_r.flatten(), tan_vec_r.flatten())
+error_tan_r = dot_error * tan_vec_r
+vel_r = error_tan_r  # 3x1
+
+q_dot_constraints_r = JJT_inv_r @ vel_r
+q_dot_constraints_r = np.vstack((q_dot_constraints_r, np.zeros((3, 1))))
+q_dot_constraints = np.concatenate((np.zeros(7), q_dot_constraints_r.flatten()))
    
