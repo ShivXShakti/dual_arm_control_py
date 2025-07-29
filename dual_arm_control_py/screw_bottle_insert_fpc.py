@@ -48,6 +48,7 @@ class PositionCommander(Node):
                                  [0, 0, -1, l1+l2+l3+l4+l5], 
                                  [1, 0, 0, 0], 
                                  [0, 0, 0, 1]])
+        
         self.T_init_r = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, -l1-l2-l3-l4-l5], 
                                  [1, 0, 0, 0], 

@@ -691,7 +691,7 @@ class TrajectoryGenerator():
             twist = T_instant_dot@self.TransInv(T_instant)
         posedot = self.se3ToVec(twist)
         self.T_prev = T_instant
-        
+         
         #---------- Null space condition----------
         q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
 
