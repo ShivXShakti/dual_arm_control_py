@@ -11,7 +11,7 @@ import pandas as pd
 
 
 class TrajectoryGenerator():
-    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106], controller = True, null_space = True, traj_type = "screw", ref_frame = "body",
+    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106], traj_type = "screw", ref_frame = "body", controller_switch='3',
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), 
                 min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
         #------------------------------------------------------------
@@ -26,38 +26,29 @@ class TrajectoryGenerator():
         self.mean_joints_limit = (self.max_joints_limit + self.min_joints_limit)/2
         self.max_min_dif_sq = (self.max_joints_limit-self.min_joints_limit)**2
         #------- trajectory execution flags -------
-        self.grip_reach_f = False
-        self.put_reach_f = False
         self.completion_f = False
         #-------- click ----------
-        self.joint_states = None #[3.14, -1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
-        self.posedot = None
-        self.pose = None
-        self.pose_a = None
         self.joint_states_prev = None #[3.14,-1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
-        self.joint_angles_both = None
-        self.T_prev = None
-        self.prev_position = None
-        self.prev_euler = None
+        self.T_prev_l = None
+        self.T_prev_r = None
+        self.controller_switch = controller_switch
         # -------screw parameters---------
         self.constructor_init(l1,l2,l3,l4,l5,ref_frame=self.ref_frame)
         #-----------------------------------------------------------------------
         #-----------------------------------------------------------------------
         # ------modify accordingly-------
-        self.k_ = np.array([[2.56e-4,0,0,0,0,0],
-                            [0,0.0004,0,0,0,0],
-                            [0,0,7.11e-4,0,0,0],
-                            [0,0,0,64e-4,0,0],
-                            [0,0,0,0,64e-4,0],
-                            [0,0,0,0,0,64e-4]])
-        """self.k_ = np.array([[0.002,0,0,0,0,0],
-                            [0,0.004,0,0,0,0],
-                            [0,0,0.0178,0,0,0],
+        self.k_ = np.array([[1.777,0,0,0,0,0],
+                            [0,1.777,0,0,0,0],
+                            [0,0,1.777,0,0,0],
                             [0,0,0,1.777,0,0],
                             [0,0,0,0,1.777,0],
-                            [0,0,0,0,0,1.777]])"""
-        self.null_space = null_space
-        self.controller = controller
+                            [0,0,0,0,0,1.777]])
+        self.kc = np.array([[0.002,0,0,0,0,0],
+                            [0,0.004,0,0,0,0],
+                            [0,0,0.0178,0,0,0],
+                            [0,0,0,0.1777,0,0],
+                            [0,0,0,0,0.1777,0],
+                            [0,0,0,0,0,0.1777]])
         self.sampling_frequency = sampling_frequency
     
     #---------- Methods ---------------
@@ -682,124 +673,141 @@ class TrajectoryGenerator():
                 R_instant_r = R_init_r @ self.MatrixExp3(self.MatrixLog3(R_init_r.T @ R_final_r) * s)
                 T_instant_r = self.RpToTrans(R_instant_r, position_instant_r)
     
-                if self.T_prev_l is None:
-                    self.T_prev_l = T_init_l
-                T_instant_dot_l = (T_instant_l - self.T_prev_l)/(1/self.sampling_frequency)
-                self.T_prev_l = T_instant_l
-           
-                if self.T_prev_r is None:
-                    self.T_prev_r = T_init_r
-                T_instant_dot_r = (T_instant_r - self.T_prev_r)/(1/self.sampling_frequency)
-                self.T_prev_r = T_instant_r
+            if self.T_prev_l is None:
+                self.T_prev_l = T_init_l
+            T_instant_dot_l = (T_instant_l - self.T_prev_l)/(1/self.sampling_frequency)
+            self.T_prev_l = T_instant_l
+        
+            if self.T_prev_r is None:
+                self.T_prev_r = T_init_r
+            T_instant_dot_r = (T_instant_r - self.T_prev_r)/(1/self.sampling_frequency)
+            self.T_prev_r = T_instant_r
     
             if self.ref_frame == "body":
                 twist_l = self.TransInv(T_instant_l)@T_instant_dot_l
-                twist_l = self.TransInv(T_instant_l)@T_instant_dot_l
+                twist_r = self.TransInv(T_instant_r)@T_instant_dot_r
             else:
-                twist = T_instant_dot@self.TransInv(T_instant)
-            posedot = self.se3ToVec(twist)
-            return position_instant, T_instant, posedot
+                twist_l = T_instant_dot_l@self.TransInv(T_instant_l)
+                twist_r = T_instant_dot_r@self.TransInv(T_instant_r)
+            posedot_l = self.se3ToVec(twist_l)
+            posedot_r = self.se3ToVec(twist_r)
+            return None, T_instant_l, posedot_l, None, T_instant_r, posedot_r
+    
+    def jacobian(self, theta):
+        if self.ref_frame == "body":
+            Jl = self.JacobianBody(self.screwlist_l, theta[0:7]) # 6x7
+            Jr = self.JacobianBody(self.screwlist_r, theta[7:14]) # 6x7
+        else:
+            Jl = self.JacobianSpace(self.screwlist_l, theta[0:7])
+            Jr = self.JacobianSpace(self.screwlist_r, theta[7:14])
+
+        JJT_l = Jl.T @ Jl    ## 7x7
+        JJT_l_ = JJT_l + 0.001*np.eye(7)
+        if np.linalg.det(JJT_l_) != 0:
+            JJT_inv_l = np.linalg.inv(JJT_l_) @ Jl.T
+        else:
+            JJT_inv_l = np.linalg.pinv(JJT_l_) @ Jl.T 
+
+        JJT_r = Jr.T @ Jr    ## 7x7
+        JJT_r_ = JJT_r + 0.001*np.eye(7)
+        if np.linalg.det(JJT_r_) != 0:
+            JJT_inv_r = np.linalg.inv(JJT_r_) @ Jr.T
+        else:
+            JJT_inv_r = np.linalg.pinv(JJT_r_) @ Jr.T 
+        return Jl, Jr, JJT_inv_l, JJT_inv_r
+    
+    def fk(self, theta):
+        if self.ref_frame == "body":
+            T_actual_l = self.FKinBody(self.M_el, self.screwlist_l, theta[0:7])  # [position, orientation]
+            T_actual_r = self.FKinBody(self.M_er, self.screwlist_r, theta[7:14])  # [position, orientation]
+        else:
+            T_actual_l = self.FKinSpace(self.M_el, self.screwlist_l, theta[0:7])  # [position, orientation]
+            T_actual_r = self.FKinSpace(self.M_er, self.screwlist_r, theta[7:14])  # [position, orientation]
+        if T_actual_l is None and T_actual_r is None:
+            logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
+            return
+        return T_actual_l, T_actual_r
+    
+    def offset_error(self, Td, Ta,Tdo, Tao):
+        offset_d = self.TransInv(Td)@Tdo
+        offset_a = self.TransInv(Ta)@Tao
+        oe = self.TransInv(offset_a)@offset_d
+        return oe
+
+    def controller(self, J, JJT_inv, T_instant, T_actual, posedot, q_dot_constraints, offset_error,controller_switch):
+        match controller_switch:
+            case '0':
+                if self.ref_frame == "body":
+                    joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1))
+                else:
+                    joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1))
+                return joint_states_dot_inst
+            case '1':
+                if self.ref_frame == "body":
+                    joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1))+ (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+                else:
+                    joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ (np.eye(7)-JJT_inv@J)@ q_dot_constraints)
+                return joint_states_dot_inst
+            case '2':
+                if self.ref_frame == "body":
+                    joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
+                else:
+                    joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
+                return joint_states_dot_inst
+            case '3':
+                if self.ref_frame == "body":
+                    joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+                else:
+                    joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+                return joint_states_dot_inst
+            case '4':
+                if self.ref_frame == "body":
+                    #print(f"foffset_error:{offset_error}")
+                    #print(f"self.kc@self.se3ToVec(self.MatrixLog6(offset_error)):{self.kc@self.se3ToVec(self.MatrixLog6(offset_error))}")
+                    joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)+self.kc@(self.se3ToVec(self.MatrixLog6(offset_error))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+                else:
+                    joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1) +self.kc@self.se3ToVec(self.MatrixLog6(offset_error))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
+                return joint_states_dot_inst
+            case _:
+                raise ValueError(f"Unknown controller type: {controller_switch}")
+                
+
     ### ======================== main generator ======================
-    def joints_trajectory(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r):
+    def joints_trajectory(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch):
         if t>traj_time:
             t = traj_time
             if not self.completion_f:
-                #print(f"---- left:{leftarm_f}, right:{rightarm_f} arm trajectory execution complete in {traj_time}.----")
+                print(f"Execution completed in {traj_time}.")
                 self.completion_f = True
             return self.joint_states_prev
         
-        _, T_instant_l, posedot_l = self.cart_traj(t, traj_time, T_init_l, T_final_l)
-        _, T_instant_r, posedot_r = self.cart_traj(t, traj_time, T_init_r, T_final_r)
+        _, T_instant_l, posedot_l, _, T_instant_r, posedot_r = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r)
+
+        Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta)
+        T_actual_l, T_actual_r = self.fk(theta=theta)
         
          
         #---------- Null space condition----------
         q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
+        offset_error_l = self.offset_error(T_instant_l, T_actual_l, T_instant_r, T_actual_r)
+        offset_error_r = self.offset_error(T_instant_r, T_actual_r, T_instant_l, T_actual_l)
 
-        if leftarm_f:
-            q_dot_constraints=q_dot_constraints[0:7]
-            theta = theta[0:7]
-            if self.ref_frame == "body":
-                J = self.JacobianBody(self.screwlist_l, theta) # 6x7
-                T_actual = self.FKinBody(self.M_el, self.screwlist_l, theta)  # [position, orientation]
-            else:
-                J = self.JacobianSpace(self.screwlist_l, theta)
-                T_actual = self.FKinSpace(self.M_el, self.screwlist_l, theta)  # [position, orientation]
-            if T_actual is None:
-                logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
-                return
-        elif rightarm_f:
-            theta = theta[7:14]
-            q_dot_constraints=q_dot_constraints[7:14]
-            if self.ref_frame == "body":
-                J = self.JacobianBody(self.screwlist_r, theta) # 6x7
-                T_actual = self.FKinBody(self.M_er, self.screwlist_r, theta)  # [position, orientation]
-            else:
-                J = self.JacobianSpace(self.screwlist_r, theta)
-                T_actual = self.FKinSpace(self.M_er, self.screwlist_r, theta)  # [position, orientation]
-            
-            if T_actual is None:
-                logging.warning("Either didn't receive joint states or error in FK calculation->pose_actual:None")
-                return
-        else:
-            logging.warning("Please mention leftarm_f or rightarm_f->rightarm_f:False/True")
-            return
-        JJT = J.T @ J    ## 7x7
-        JJT_ = JJT + 0.001*np.eye(7)
-        if np.linalg.det(JJT_) != 0:
-            JJT_inv = np.linalg.inv(JJT_) @ J.T
-        else:
-            JJT_inv = np.linalg.pinv(JJT_) @ J.T 
-
-        if self.ref_frame == "body":
-            if self.controller and self.null_space:
-                joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
-            elif self.null_space:
-                joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1))+ (np.eye(7)-JJT_inv@J)@ q_dot_constraints
-            elif self.controller:
-                joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant))))
-            else:
-                joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1))
-        else:
-            if self.controller and self.null_space:
-                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
-            elif self.null_space:
-                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1))+ (np.eye(7)-JJT_inv@J)@ q_dot_constraints
-            elif self.controller:
-                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant))))
-            else:
-                joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1))
+        joint_states_dot_inst_l = self.controller(Jl, JJT_inv_l, T_instant_l, T_actual_l, posedot_l, q_dot_constraints[0:7], offset_error_l,controller_switch=controller_switch)
+        joint_states_dot_inst_r = self.controller(Jr, JJT_inv_r, T_instant_r, T_actual_r, posedot_r, q_dot_constraints[7:14], offset_error_r,controller_switch=controller_switch)
         
         if self.joint_states_prev is None:
             self.joint_states_prev = theta
-        joint_states_desired = self.integrate_joint_positions(np.array(joint_states_dot_inst).flatten(), self.joint_states_prev, 1/self.sampling_frequency)
+        joint_states_desired_l = self.integrate_joint_positions(np.array(joint_states_dot_inst_l).flatten(), self.joint_states_prev[0:7], 1/self.sampling_frequency)
+        joint_states_desired_r = self.integrate_joint_positions(np.array(joint_states_dot_inst_r).flatten(), self.joint_states_prev[7:14], 1/self.sampling_frequency)
+        joint_states_desired = np.concatenate((joint_states_desired_l, joint_states_desired_r))
         self.joint_states_prev = joint_states_desired
         if t==0:
             print(f"-------------Executing trajectory-------------------")
-            print(f"left:{leftarm_f}, right:{rightarm_f} arm final transformation:=> {T_final}")
-        if not leftarm_f and not rightarm_f:
-            joint_states_desired=np.array([0.0 for _ in range(7)])
         return joint_states_desired
         
-    def get_joints(self, t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f):
-        return self.joints_trajectory(t, traj_time, theta, T_init, T_final, leftarm_f, rightarm_f)
-    
-    def get_fk_ee_pose(self, M, screwlist, theta):
-        T = self.FKinSpace(M, screwlist, theta)
-        angles = self.rot2eul(T[:3,:3])
-        position = T[:3,3]
-        return np.concatenate((position, angles))
-    def get_desired_ee_pose(self, t, traj_time, T_init, T_final):
-        if t>=traj_time:
-            t = traj_time
-        R_init = T_init[:3, :3]
-        R_final = T_final[:3, :3]
-        position_init = T_init[:3, 3]
-        position_final = T_final[:3, 3]
-        s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
-        position_instant = position_init + s * (position_final - position_init)
-        R_instant = R_init @ self.MatrixExp3(self.MatrixLog3(R_init.T @ R_final) * s)
-        eulur = self.rot2eul(R_instant)
-        return np.concatenate((position_instant, eulur))
+    def get_joints(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch='3'):
+        return self.joints_trajectory(t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch)
+  
 
     
 if __name__== "__main__":
@@ -814,6 +822,4 @@ if __name__== "__main__":
                                 [-1, 0, 0, -l1-l2], 
                                 [0, 0, -1, -l3-l4-l5], 
                                 [0, 0, 0, 1]])
-    #print(obj.JacobianSpace(obj.screwlist_r, [np.pi, np.pi/2, np.pi/3, np.pi/4, np.pi/5, np.pi/6, np.pi/7]))
-    print(f"main output: {np.concatenate((obj.get_joints(0.01, 10, [0,0,0,0,0,0,0,np.pi, np.pi/2, np.pi/3, np.pi/4, np.pi/5, np.pi/6, np.pi/7], obj.dh_l, T_init_r, T_final_r,leftarm_f=True, rightarm_f=False), obj.get_joints(0.01, 10, [0,0,0,0,0,0,0,np.pi, np.pi/2, np.pi/3, np.pi/4, np.pi/5, np.pi/6, np.pi/7], obj.dh_l, T_init_r, T_final_r,leftarm_f=False, rightarm_f=True)))}")
    

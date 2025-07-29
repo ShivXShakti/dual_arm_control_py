@@ -90,11 +90,11 @@ class PositionCommander(Node):
 
         self.t1l=10
         self.t1r=10
-        self.t_offset = 5
+        self.t_offset = 10
         self.grasp_offset_t = 2
         self.return_t=10
-        self.t2l=5
-        self.t2r=5
+        self.t2l=10
+        self.t2r=10
         self.t3l=10
         self.t3r=10
 
@@ -115,7 +115,7 @@ class PositionCommander(Node):
         self.grasp_fol = False
         self.grasp_fcr = False
         self.grasp_for = False
-        self.save_js = True
+        self.save_js = False
         self.file_path_js = "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/bottle_insert1.csv"
         
         self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
