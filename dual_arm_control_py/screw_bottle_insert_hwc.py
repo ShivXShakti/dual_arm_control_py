@@ -9,6 +9,7 @@ import darm_msgs.msg
 import numpy as np
 import time
 import threading
+from std_msgs.msg import Bool
 
 class PositionCommander(Node): 
     def __init__(self):
@@ -20,6 +21,7 @@ class PositionCommander(Node):
         self.sub = self.create_subscription(darm_msgs.msg.UiStatus, "svaya/ui/status",self.js_callback,10)
         self.gripper_cmd_pub_ = self.create_publisher(gripper_msgs.msg.TesolloCommand,"/svaya/ui/gripper/command",10)
         self.gripper_status_sub_ = self.create_subscription(gripper_msgs.msg.TesolloStatus, "/svaya/ui/gripper/status",self.GripperStatusCallback,10)
+        self.traj_status_pub = self.create_publisher(Bool,"traj/status",10)
         self.gripper_callback_status = False
 
 
@@ -323,6 +325,9 @@ class PositionCommander(Node):
         
         if self.t_counter<=self.total_time:
             self.traj_status = True
+            traj_status = Bool()
+            traj_status.data = self.traj_status
+            self.traj_status_pub.publish(traj_status)
             angle = self.joint_state_actual
             
             #############  TASK 1 ###################
@@ -493,6 +498,9 @@ class PositionCommander(Node):
         else:
             if self.traj_status:
                 self.traj_status = False
+                traj_status = Bool()
+                traj_status.data = self.traj_status
+                self.traj_status_pub.publish(traj_status)
                 print(f"---------Traj status: {self.traj_status} => Execution completed.----------")
                 self.hold_arms(js_prev=self.prev_joints)
 
