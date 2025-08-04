@@ -920,10 +920,10 @@ class TrajectoryGenerator():
             
             if t<=tc:
                 s = 10*(t/tc)**3-15*(t/tc)**4+6*(t/tc)**5
-                ang_r = 0.5*np.pi*s+np.pi
+                ang_r = -0.5*np.pi*s
             else:
                 s = 10*((t-tc)/tc)**3-15*((t-tc)/tc)**4+6*((t-tc)/tc)**5
-                ang_r = -(np.pi*s)+1.5*np.pi
+                ang_r = (0.5*np.pi*s)+0.5*np.pi
             position_inst_r = center_r + r*(np.array([0.0, np.cos(ang_r), np.sin(ang_r)])) 
             position_act_r = T_actual_r[:3, 3]
             #print(f"T_actual_r[:3, 3]:{T_actual_r[:3, 3]},   position_inst:{position_inst},   position_inst t:{position_inst.reshape(3,1)}")

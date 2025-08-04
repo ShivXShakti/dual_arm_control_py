@@ -68,7 +68,7 @@ class PositionCommander(Node):
                                  [0, 0, 0, 1]])
         self.T_post_grasp_r = np.array([[0, 0, 1, l4+l5], 
                                  [0, -1, 0, -l1-l2], 
-                                 [1, 0, 0, -l3], 
+                                 [1, 0, 0, -l3-0.02], 
                                  [0, 0, 0, 1]])
         
         self.T_pre_place_l = np.array([[0, 0.7071, -0.7071, 0.5], 
