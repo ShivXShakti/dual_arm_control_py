@@ -885,12 +885,17 @@ class TrajectoryGenerator():
             center_r = np.array([0.0933, -0.2815, -0.2014])
             center_l = np.array([0.0933, 0.2815, -0.2014])
 
-            s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
+            #s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
             plane = np.array([1,0,0])
             r = 0.199
 
-            
-            ang_l = 0.5*np.pi*s
+            tc = traj_time/2
+            if t<=tc:
+                s = 10*(t/tc)**3-15*(t/tc)**4+6*(t/tc)**5
+                ang_l = 0.5*np.pi*s
+            else:
+                s = 10*((t-tc)/tc)**3-15*((t-tc)/tc)**4+6*((t-tc)/tc)**5
+                ang_l = -0.5*np.pi*s - 0.5*np.pi
             position_inst_l = center_l + r*(np.array([0.0, np.cos(ang_l), np.sin(ang_l)])) 
             position_act_l = T_actual_l[:3, 3]
             #print(f"T_actual_r[:3, 3]:{T_actual_r[:3, 3]},   position_inst:{position_inst},   position_inst t:{position_inst.reshape(3,1)}")
@@ -913,7 +918,12 @@ class TrajectoryGenerator():
             q_dot_constraints_l = np.vstack((q_dot_constraints_l, np.array([0.0, 0.0, 0.0]).reshape(3,1)))
 
             
-            ang_r = 0.5*np.pi*s+np.pi
+            if t<=tc:
+                s = 10*(t/tc)**3-15*(t/tc)**4+6*(t/tc)**5
+                ang_r = 0.5*np.pi*s+np.pi
+            else:
+                s = 10*((t-tc)/tc)**3-15*((t-tc)/tc)**4+6*((t-tc)/tc)**5
+                ang_r = -(np.pi*s)+1.5*np.pi
             position_inst_r = center_r + r*(np.array([0.0, np.cos(ang_r), np.sin(ang_r)])) 
             position_act_r = T_actual_r[:3, 3]
             #print(f"T_actual_r[:3, 3]:{T_actual_r[:3, 3]},   position_inst:{position_inst},   position_inst t:{position_inst.reshape(3,1)}")
