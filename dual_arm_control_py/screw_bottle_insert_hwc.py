@@ -72,7 +72,7 @@ class PositionCommander(Node):
                                  [0, 0, 0, 1]])
         self.T_pre_place_r = np.array([[0, 0, 1, l4+l5], 
                                  [1, 0, 0, -l1-l2-l3], 
-                                 [0, 1, 0, -l3], 
+                                 [0, 1, 0, -l3+0.08], 
                                  [0, 0, 0, 1]])
         self.T_post_place_l = self.T_pre_place_l
         self.T_post_place_r = self.T_pre_place_r
@@ -130,9 +130,9 @@ class PositionCommander(Node):
                                  [1, 0, 0, 0.1], 
                                  [0, -1, 0, -l3-0.02], 
                                  [0, 0, 0, 1]])
-        self.T_2r = np.array([[0, 0, 1, l4+l5], 
+        self.T_2r = np.array([[0, 0, 1, l4+l5+0.01], 
                                  [1, 0, 0, -0.1], 
-                                 [0, 1, 0, -l3-0.02], 
+                                 [0, 1, 0, -l3+0.08], 
                                  [0, 0, 0, 1]])
                            
         

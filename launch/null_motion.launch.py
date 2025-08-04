@@ -15,6 +15,6 @@ def generate_launch_description():
             executable='screw_bottle_insert_null_motion_fpc',
             name='position_commander',
             output='screen',
-            parameters=[config_file]  # relative to install space
+            parameters=[config_file]
         )
     ])
