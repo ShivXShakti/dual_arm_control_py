@@ -62,7 +62,9 @@ position_commander:
   `False`: Initializes planning params for real hardware  
 - `desired_js_save_f`:
   `True`: Saves csv file of desired joint values  
-  `False`: Doesn't save  
+  `False`: Doesn't save
+- `desired_js_save_path`: Path to directory  
+- `desired_js_file`: File name
 ## Basic usage
 ```bash
 ros2 launch dual_arm_control_py bottle_insert_offset.launch.py
