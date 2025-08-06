@@ -33,7 +33,7 @@ class TrajectoryGenerator():
         self.T_prev_r = None
         self.controller_switch = controller_switch
         # -------screw parameters---------
-        self.constructor_init(l1,l2,l3,l4,l5,ref_frame=self.ref_frame)
+        self.screw_init(l1,l2,l3,l4,l5,ref_frame=self.ref_frame)
         #-----------------------------------------------------------------------
         #-----------------------------------------------------------------------
         # ------modify accordingly-------
@@ -60,7 +60,7 @@ class TrajectoryGenerator():
     
     #---------- Methods ---------------
     
-    def constructor_init(self, l1,l2,l3,l4,l5, ref_frame="body",):
+    def screw_init(self, l1,l2,l3,l4,l5, ref_frame="body",):
         if ref_frame == "body":
             #     right arm
             self.omega_r = np.array([
@@ -163,6 +163,7 @@ class TrajectoryGenerator():
                                 [0, 0, -1, l1+l2+l3+l4+l5], 
                                 [1, 0, 0, 0], 
                                 [0, 0, 0, 1]])
+    
     def compute_differentiation(self, prev, curr, dt):
         """
         Compute linear velocity given previous pose, current pose, and time increment.
@@ -177,7 +178,6 @@ class TrajectoryGenerator():
             raise ValueError("Time increment must be positive.")
         velocity = (curr - prev) / dt
         return velocity
-    
     
     def integrate_joint_positions(self,thetadot, theta_prev, dt):
         theta_new = theta_prev + thetadot * dt
@@ -769,8 +769,6 @@ class TrajectoryGenerator():
                 return joint_states_dot_inst
             case '4':
                 if self.ref_frame == "body":
-                    #print(f"foffset_error:{offset_error}")
-                    #print(f"self.kc@self.se3ToVec(self.MatrixLog6(offset_error)):{self.kc@self.se3ToVec(self.MatrixLog6(offset_error))}")
                     joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)+self.kc@(self.se3ToVec(self.MatrixLog6(offset_error))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
                 else:
                     joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1) +self.kc@self.se3ToVec(self.MatrixLog6(offset_error))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
@@ -782,10 +780,6 @@ class TrajectoryGenerator():
     ### ======================== main generator ======================
     def joints_trajectory(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch):
         if t>traj_time:
-            t = traj_time
-            if not self.completion_f:
-                print(f"Execution completed in {traj_time}.")
-                self.completion_f = True
             return self.joint_states_prev
         
         _, T_instant_l, posedot_l, _, T_instant_r, posedot_r = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r)
@@ -793,9 +787,9 @@ class TrajectoryGenerator():
         Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta)
         T_actual_l, T_actual_r = self.fk(theta=theta)
         
-         
         #---------- Null space condition----------
         q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
+
         offset_error_l = self.offset_error(T_instant_l, T_actual_l, T_instant_r, T_actual_r)
         offset_error_r = self.offset_error(T_instant_r, T_actual_r, T_instant_l, T_actual_l)
 
@@ -818,8 +812,18 @@ class TrajectoryGenerator():
 
     
 if __name__== "__main__":
-    obj = TrajectoryGenerator()
+    #----- obj instance initialization params-----
+    sampling_frequency=100
+    dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106]
+    traj_type = "screw"
+    ref_frame = "body"
+    controller_switch='3'
+    max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), 
+    min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])
     
+    obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, dh_l=dh_l, traj_type=traj_type, ref_frame=ref_frame, controller_switch=controller_switch)
+    
+    #----- input for final output function call ------
     l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
     T_init_r = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, -l1-l2-l3-l4-l5], 
@@ -829,4 +833,12 @@ if __name__== "__main__":
                                 [-1, 0, 0, -l1-l2], 
                                 [0, 0, -1, -l3-l4-l5], 
                                 [0, 0, 0, 1]])
+    T_init_l=T_init_r
+    T_final_l = T_final_r
+    t = 0.01
+    traj_time = 1.2 
+    theta = [0.0 for _ in range(14)]
+
+    joints = obj.get_joints(t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch='3')
+    print(f"Joint values: {joints}") # returns 14 values left, right 
    

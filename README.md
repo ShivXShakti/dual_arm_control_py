@@ -1,1 +1,30 @@
 # dual_arm_control_py
+## Trajectory Planner
+```bash
+    sampling_frequency=100
+    dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106]
+    traj_type = "screw"
+    ref_frame = "body"
+    controller_switch='3'
+    max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), 
+    min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])
+    
+    obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, dh_l=dh_l, traj_type=traj_type, ref_frame=ref_frame, controller_switch=controller_switch)
+    
+    l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
+    T_init_r = np.array([[0, -1, 0, 0], 
+                                 [0, 0, -1, -l1-l2-l3-l4-l5], 
+                                 [1, 0, 0, 0], 
+                                 [0, 0, 0, 1]])
+    T_final_r = np.array([[0, -1, 0, 0], 
+                                [-1, 0, 0, -l1-l2], 
+                                [0, 0, -1, -l3-l4-l5], 
+                                [0, 0, 0, 1]])
+    T_init_l=T_init_r
+    T_final_l = T_final_r
+    t = 0.01
+    traj_time = 1.2 
+    theta = [0.0 for _ in range(14)]
+
+    joints = obj.get_joints(t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch='3')
+```

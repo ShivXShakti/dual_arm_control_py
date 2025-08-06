@@ -39,7 +39,9 @@ setup(
             'screw_bottle_insert_fpc = dual_arm_control_py.screw_bottle_insert_fpc:main',
             'screw_offset_fpc = dual_arm_control_py.screw_offset_fpc:main', 
             'screw_bottle_insert_offset_fpc = dual_arm_control_py.screw_bottle_insert_offset_fpc:main',
-            'screw_bottle_insert_null_motion_fpc = dual_arm_control_py.screw_bottle_insert_null_motion_fpc:main',        
+            'screw_bottle_insert_null_motion_fpc = dual_arm_control_py.screw_bottle_insert_null_motion_fpc:main', 
+            'screw_bottle_insert_offset_hwc = dual_arm_control_py.screw_bottle_insert_offset_hwc:main', 
+            'screw_assembly_offset = dual_arm_control_py.screw_assembly_offset:main', 
 
             'fpc = dual_arm_control_py.fpc:main',
             'fpc_main = dual_arm_control_py.fpc_main:main',

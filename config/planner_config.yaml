@@ -6,6 +6,7 @@ position_commander:
     controller_switch: '3'
     save_csv: false
     use_fake_hardware: true
-    desired_js_save_path: "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/desired_js_save.csv"
-    desired_js_save_f: true
+    desired_js_save_path: "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/"
+    desired_js_save_f: false
+    desired_js_file: 'exp0'
 

@@ -65,15 +65,20 @@ def htm_difference(T1, T2, pos_tol=1e-3, rot_tol_deg=1.0):
     changed = position_error > pos_tol or rotation_error_deg > rot_tol_deg
 
     return changed, position_error, rotation_error_deg
-def csv_create_save(file_path, data, n_col=14):
-     if not os.path.exists(file_path):
-            with open(file_path, mode='w', newline='') as file:
+from datetime import datetime
+import time
+def create_csv(folder_path, data):
+    os.makedirs(folder_path, exist_ok=True)
+    timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+    file_name = f"{data}_{timestamp}.csv"
+    full_path = os.path.join(folder_path, file_name)
+    if not os.path.exists(full_path):
+            with open(full_path, mode='w', newline='') as file:
                 writer = csv.writer(file)
-                writer.writerow(['j_{}'.format(i) for i in range(n_col)])
-     
-     with open(file_path, mode='a', newline='') as file:
-                    writer = csv.writer(file)
-                    writer.writerow(data)
+                #writer.writerow(['{data}_{}'.format(i) for i in range(14)])
+    else:
+         print(f"File already exists:{full_path}")
+    return full_path
 
 """T1 = pose_to_htm([0.1, 0.2, 0.3, 30, 45, 60])
 T2 = pose_to_htm([0.101, 0.199, 0.301, 30.5, 45.5, 60.2])
