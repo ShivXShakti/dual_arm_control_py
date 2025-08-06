@@ -10,10 +10,11 @@
 
 - `controller_switch`:  
   `'0'`: Open loop controller  
-  `'1'`: Open loop controller with joint limit constraints
-  `'2'`: Close loop constraints
-  `'3'`: Close loop constraints with joint limit constraints
-  `'4'`: Close loop constraints with offset error correction
+  `'1'`: Open loop controller with joint limit constraints  
+  `'2'`: Closed loop controller  
+  `'3'`: Closed loop controller with joint limit constraints  
+  `'4'`: Closed loop controller with offset error correction
+
 
 ```bash
     sampling_frequency=100
