@@ -13,7 +13,7 @@
   `'1'`: Open loop controller with joint limit constraints  
   `'2'`: Closed loop controller  
   `'3'`: Closed loop controller with joint limit constraints  
-  `'4'`: Closed loop controller with offset error correction
+  `'4'`: Closed loop controller with offset error correction  
   `'5'`: No controller
 
 
