@@ -61,7 +61,7 @@ position_commander:
   `True`: Initializes planning param for gazebo simulation  
   `False`: Initializes planning params for real hardware  
 - `desired_js_save_f`:
-  `True`: Saves csv file of desired joint values
+  `True`: Saves csv file of desired joint values  
   `False`: Doesn't save  
 ## Basic usage
 ```bash
