@@ -57,9 +57,9 @@ position_commander:
     desired_js_save_f: false
     desired_js_file: 'exp0'
 ```
--`use_fake_hardware`: 
+-`use_fake_hardware`:  
   `'True'`: Initializes planning param for gazebo simulation  
-  `'False': Initializes planning params for real hardware`
+  `'False'`: Initializes planning params for real hardware
 ## Basic usage
 ```bash
 ros2 launch dual_arm_control_py bottle_insert_offset.launch.py
