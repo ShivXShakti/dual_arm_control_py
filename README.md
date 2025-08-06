@@ -52,14 +52,14 @@ position_commander:
     traj_typ: "screw"
     ref_frame: "body"
     controller_switch: '3'
-    save_csv: false
     use_fake_hardware: true
     desired_js_save_path: "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/"
     desired_js_save_f: false
     desired_js_file: 'exp0'
-
-
 ```
+-`use_fake_hardware`: 
+  `'True'`: Initializes planning param for gazebo simulation  
+  `'False': Initializes planning params for real hardware`
 ## Basic usage
 ```bash
 ros2 launch dual_arm_control_py bottle_insert_offset.launch.py
