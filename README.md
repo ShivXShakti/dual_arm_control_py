@@ -43,3 +43,7 @@
 
     joints = obj.get_joints(t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch='3')
 ```
+## Basic usage
+```bash
+ros2 launch dual_arm_control_py bottle_insert_offset.launch.py
+```
