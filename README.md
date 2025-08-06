@@ -1,9 +1,17 @@
 # dual_arm_control_py
 ## Trajectory Planner
-traj_type: "screw", "linear"
-ref_frame = "body", "space"
-controller_switch = '0':Open loop controller
-                    '1':Open loop controller with joint limit constraints
+- `traj_type`:  
+  `"screw"`  
+  `"linear"`
+
+- `ref_frame`:  
+  `"body"`  
+  `"space"`
+
+- `controller_switch`:  
+  `'0'`: Open loop controller  
+  `'1'`: Open loop controller with joint limit constraints
+
 ```bash
     sampling_frequency=100
     dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106]
