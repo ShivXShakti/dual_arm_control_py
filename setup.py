@@ -24,6 +24,10 @@ setup(
     #tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'e_pick_place = dual_arm_control_py.e_pick_place:main', 
+            'e_assembly = dual_arm_control_py.e_assembly:main', 
+            'e_assembly_null_motion = dual_arm_control_py.e_assembly_null_motion:main', 
+
             'dh_fpc = dual_arm_control_py.dh_fpc:main',
             'screw_fpc = dual_arm_control_py.screw_fpc:main',
             'home_screw_hwc = dual_arm_control_py.home_screw_hwc:main',
@@ -41,7 +45,7 @@ setup(
             'screw_bottle_insert_offset_fpc = dual_arm_control_py.screw_bottle_insert_offset_fpc:main',
             'screw_bottle_insert_null_motion_fpc = dual_arm_control_py.screw_bottle_insert_null_motion_fpc:main', 
             'screw_bottle_insert_offset_hwc = dual_arm_control_py.screw_bottle_insert_offset_hwc:main', 
-            'screw_assembly_offset = dual_arm_control_py.screw_assembly_offset:main', 
+            
 
             'fpc = dual_arm_control_py.fpc:main',
             'fpc_main = dual_arm_control_py.fpc_main:main',

@@ -12,7 +12,7 @@ def generate_launch_description():
     return LaunchDescription([
         Node(
             package='dual_arm_control_py',
-            executable='screw_bottle_insert_null_motion_fpc',
+            executable='e_assembly_null_motion',
             name='position_commander',
             output='screen',
             parameters=[config_file]

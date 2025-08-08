@@ -12,7 +12,7 @@ def generate_launch_description():
     return LaunchDescription([
         Node(
             package='dual_arm_control_py',
-            executable='screw_assembly_offset',
+            executable='e_assembly',
             name='position_commander',
             output='screen',
             parameters=[config_file]

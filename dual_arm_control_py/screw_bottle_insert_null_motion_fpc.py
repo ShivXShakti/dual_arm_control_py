@@ -5,7 +5,7 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 from sensor_msgs.msg import JointState
 
 from dual_arm_control_py.online_trajectory_generator_screw_nullspace_motion import TrajectoryGenerator
-from dual_arm_control_py.utilities import csv_create_save
+from dual_arm_control_py.utilities import create_csv
 
 import gripper_msgs.msg
 import darm_msgs.msg
@@ -18,23 +18,37 @@ class PositionCommander(Node):
         super().__init__('position_commander')
         ##### get parameters
         self.declare_parameter('sampling_frequency', 100.0)
-        self.declare_parameter('desired_js_save_path', "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/bottle_insert1.csv")
+        self.declare_parameter('desired_js_save_path', "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data")
         self.declare_parameter('desired_js_save_f', False)
         self.declare_parameter('use_fake_hardware', True)
+        self.declare_parameter('desired_js_file', 'exp0')
+        self.declare_parameter('controller_switch', '3')
+        self.declare_parameter('traj_type', 'screw')
+        self.declare_parameter('ref_frame', 'space')
+        
         self.sampling_frequency = self.get_parameter('sampling_frequency').get_parameter_value().double_value
         self.desired_js_save_path = self.get_parameter('desired_js_save_path').get_parameter_value().string_value
         self.use_fake_hardware = self.get_parameter('use_fake_hardware').get_parameter_value().bool_value
         self.desired_js_save_f = self.get_parameter('desired_js_save_f').get_parameter_value().bool_value
+        self.desired_js_file = self.get_parameter('desired_js_file').get_parameter_value().string_value
+        self.controller_switch = self.get_parameter('controller_switch').get_parameter_value().string_value
+        self.traj_type = self.get_parameter('traj_type').get_parameter_value().string_value
+        self.ref_frame = self.get_parameter('ref_frame').get_parameter_value().string_value
+
+
         self.get_logger().info(f"sampling_frequency: {self.sampling_frequency}")
         self.get_logger().info(f"use_fake_hardware: {self.use_fake_hardware}")
+        
         
         #----------- DO NOT MODIFY------------
         self.hardware_init()
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.t_counter = 0.0
         self.js_prev = None
-        self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency)
-        self.controller_switch = self.planner_obj.controller_switch
+        self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, traj_type=self.traj_type, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
+        self.get_logger().info(f"traj_type: {self.planner_obj.traj_type}")
+        self.get_logger().info(f"ref_frame: {self.planner_obj.ref_frame}")
+      
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.dh_l = self.planner_obj.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -376,7 +390,7 @@ class PositionCommander(Node):
             self.traj_status = True
             angle = self.joint_state_actual
             if self.desired_js_save_f:
-                csv_create_save(self.desired_js_save_path, angle)
+                create_csv(self.desired_js_save_path, angle)
             
             #############  TASK 1 ###################
             #------ Pre pose--------
@@ -480,7 +494,7 @@ class PositionCommander(Node):
                                     T_init_r=self.T_2r, T_final_r=self.T_post_place_r)
                 self.prev_joints = joints
             
-            ############# Task 3 : return #############
+            ############# Task 3 : return ############# 
             elif self.t_counter <= self.tc7:
                 if self.t_counter<=self.tc6+1/self.sampling_frequency:
                     self.get_logger().info(f"Returning to home pose...")
