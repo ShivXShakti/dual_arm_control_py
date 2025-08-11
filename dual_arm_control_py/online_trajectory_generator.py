@@ -37,15 +37,9 @@ class TrajectoryGenerator():
         #-----------------------------------------------------------------------
         #-----------------------------------------------------------------------
         # ------modify accordingly-------
-        """self.k_ = 0.1*np.array([[1.777,0,0,0,0,0],
+        self.k_ = np.array([[1.777,0,0,0,0,0],
                             [0,1.777,0,0,0,0],
                             [0,0,1.777,0,0,0],
-                            [0,0,0,1.777,0,0],
-                            [0,0,0,0,1.777,0],
-                            [0,0,0,0,0,1.777]])"""
-        self.k_ = np.array([[0.002,0,0,0,0,0],
-                            [0,0.0044,0,0,0,0],
-                            [0,0,0.0178,0,0,0],
                             [0,0,0,1.777,0,0],
                             [0,0,0,0,1.777,0],
                             [0,0,0,0,0,1.777]])
@@ -750,11 +744,17 @@ class TrajectoryGenerator():
             if self.ref_frame == "body":
                 twist_l = self.TransInv(T_instant_l)@T_instant_dot_l
                 twist_r = self.TransInv(T_instant_r)@T_instant_dot_r
+                
             else:
                 twist_l = T_instant_dot_l@self.TransInv(T_instant_l)
                 twist_r = T_instant_dot_r@self.TransInv(T_instant_r)
-            posedot_l = self.se3ToVec(twist_l)
-            posedot_r = self.se3ToVec(twist_r)
+            if self.ref_frame == "dh":
+                posedot_l = self.se3ToVec(twist_l) - np.concatenate((np.array([0,0,0]), twist_l[:3,:3]@T_instant_l[:3,3]))
+                posedot_r = self.se3ToVec(twist_r) + np.concatenate((np.array([0,0,0]), twist_r[:3,:3]@T_instant_r[:3,3]))
+            else:
+                posedot_l = self.se3ToVec(twist_l)
+                posedot_r = self.se3ToVec(twist_r)
+
             return None, T_instant_l, posedot_l, None, T_instant_r, posedot_r
     
     def jacobian(self, theta):
@@ -995,7 +995,7 @@ class TrajectoryGenerator():
             case '3':
                 if self.ref_frame == "body":
                     joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
-                elif self.ref_frame == "space":
+                elif self.ref_frame == "space" or self.ref_frame == "dh":
                     joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(T_instant@self.TransInv(T_actual))))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
                 else:
                     pose = np.concatenate((self.rot2eul(T_instant[:3,:3]), T_instant[:3,3]))

@@ -7,4 +7,5 @@ position_commander:
     use_fake_hardware: true
     data_save_path: "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/"
     pose_pub_f: true
+    desired_js_pub_f: false
 

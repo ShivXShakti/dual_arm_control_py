@@ -100,23 +100,23 @@ class PositionCommander(Node):
         
     def do_not_modify(self):
         self.declare_parameter('sampling_frequency', 100.0)
-        self.declare_parameter('data_save_path', "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data")
-        self.declare_parameter('desired_js_pub_f', False)
-        self.declare_parameter('use_fake_hardware', True)
-        self.declare_parameter('controller_switch', '3')
         self.declare_parameter('traj_type', 'screw')
         self.declare_parameter('ref_frame', 'body')
+        self.declare_parameter('controller_switch', '3')
+        self.declare_parameter('use_fake_hardware', True)
+        self.declare_parameter('data_save_path', "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data")
         self.declare_parameter('pose_pub_f', False)
+        self.declare_parameter('desired_js_pub_f', False)
         
         self.sampling_frequency = self.get_parameter('sampling_frequency').get_parameter_value().double_value
-        self.data_save_path = self.get_parameter('data_save_path').get_parameter_value().string_value
-        self.use_fake_hardware = self.get_parameter('use_fake_hardware').get_parameter_value().bool_value
-        self.desired_js_pub_f = self.get_parameter('desired_js_pub_f').get_parameter_value().bool_value
-        self.controller_switch = self.get_parameter('controller_switch').get_parameter_value().string_value
         self.traj_type = self.get_parameter('traj_type').get_parameter_value().string_value
         self.ref_frame = self.get_parameter('ref_frame').get_parameter_value().string_value
+        self.controller_switch = self.get_parameter('controller_switch').get_parameter_value().string_value
+        self.use_fake_hardware = self.get_parameter('use_fake_hardware').get_parameter_value().bool_value
+        self.data_save_path = self.get_parameter('data_save_path').get_parameter_value().string_value
         self.pose_pub_f = self.get_parameter('pose_pub_f').get_parameter_value().bool_value
-
+        self.desired_js_pub_f = self.get_parameter('desired_js_pub_f').get_parameter_value().bool_value
+        
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, traj_type=self.traj_type, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
 
@@ -391,11 +391,11 @@ class PositionCommander(Node):
             self.traj_status_pub.publish(traj_status)
 
             angle = self.joint_state_actual
-            if self.desired_js_save_f:
-                with open(self.desired_js_path, mode='a', newline='') as file:
-                    writer = csv.writer(file)
-                    writer.writerow(np.concatenate(([self.t_counter], angle)))
-            
+            if self.desired_js_pub_f:
+                djs = Float64MultiArray()
+                djs.data = [angle[i] for i in range(len(angle))]
+                self.desired_js_pub.publish(djs)
+        
             #############  TASK 1 ###################
             #------ Pre pose--------
             if self.t_counter <= self.tc1: 
