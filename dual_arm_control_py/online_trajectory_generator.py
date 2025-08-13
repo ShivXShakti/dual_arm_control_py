@@ -7,28 +7,35 @@ from scipy.spatial.transform import Rotation as R
 import logging
 logging.basicConfig(level=logging.WARNING)
 import pandas as pd
+from functools import reduce
+import operator
 
 
 
 class TrajectoryGenerator():
-    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106], traj_type = "screw", ref_frame = "body", controller_switch='3',
+    def __init__(self, sampling_frequency=100, dh_l=[0.10555,0.176,0.3,0.32,0.2251+0.106], ref_frame = "body", controller_switch='3',
                 max_joints_limit=np.array([3.14,1.56,3.141,2.446,3.141,1.306,6.28,3.14,1.56,3.141,2.446,3.141,1.306,6.28]), 
                 min_joints_limit = np.array([-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28,-3.141,-1.56,-3.141,-1.365,-3.141,-1.306,-6.28])):
         #------------------------------------------------------------
         #--------------------- DO NOT MODIFY ------------------------
         self.dh_l = dh_l
         l1,l2,l3,l4,l5 = self.dh_l
-        self.traj_type = traj_type
         self.ref_frame = ref_frame
         #-------- null space constraints----------
         self.max_joints_limit = max_joints_limit
         self.min_joints_limit = min_joints_limit
         self.mean_joints_limit = (self.max_joints_limit + self.min_joints_limit)/2
         self.max_min_dif_sq = (self.max_joints_limit-self.min_joints_limit)**2
+        self.lavda_max = 0.01 
+        self.alpha = 1
+        self.k=10
+        self.omega_=0.025
+        self.omega_l_prev = 0.0
+        self.omega_r_prev = 0.0
         #------- trajectory execution flags -------
         self.completion_f = False
         #-------- click ----------
-        self.joint_states_prev = None #[3.14,-1.5699755717780695, 1.57,-1.569931101434043, -1.57, 1.57]
+        self.joint_states_prev = None
         self.T_prev_l = None
         self.T_prev_r = None
         self.controller_switch = controller_switch
@@ -37,12 +44,19 @@ class TrajectoryGenerator():
         #-----------------------------------------------------------------------
         #-----------------------------------------------------------------------
         # ------modify accordingly-------
-        self.k_ = np.array([[1.777,0,0,0,0,0],
+        self.k_ = 0.1*np.array([[1.777,0,0,0,0,0],
                             [0,1.777,0,0,0,0],
                             [0,0,1.777,0,0,0],
                             [0,0,0,1.777,0,0],
                             [0,0,0,0,1.777,0],
                             [0,0,0,0,0,1.777]])
+        
+        """self.k_ = np.array([[0.002,0,0,0,0,0],
+                            [0,0.0044,0,0,0,0],
+                            [0,0,0.0178,0,0,0],
+                            [0,0,0,1.777,0,0],
+                            [0,0,0,0,1.777,0],
+                            [0,0,0,0,0,1.777]])"""
        
         self.kc = np.array([[0.002,0,0,0,0,0],
                             [0,0.004,0,0,0,0],
@@ -709,9 +723,9 @@ class TrajectoryGenerator():
         eul = rotation.as_euler(seq, degrees=False)
         return eul 
     
-    def cart_traj(self, t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r):
+    def cart_traj(self, t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r, traj_type):
             s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
-            if self.traj_type == "screw":
+            if traj_type == "screw":
                 T_instant_l = T_init_l @ self.MatrixExp6(self.MatrixLog6(self.TransInv(T_init_l) @ T_final_l) * s)
                 T_instant_r = T_init_r @ self.MatrixExp6(self.MatrixLog6(self.TransInv(T_init_r) @ T_final_r) * s)
             else:
@@ -719,16 +733,33 @@ class TrajectoryGenerator():
                 R_final_l = T_final_l[:3, :3]
                 position_init_l = T_init_l[:3, 3]
                 position_final_l = T_final_l[:3, 3]
-                position_instant_l = position_init_l + s * (position_final_l - position_init_l)
                 R_instant_l = R_init_l @ self.MatrixExp3(self.MatrixLog3(R_init_l.T @ R_final_l) * s)
-                T_instant_l = self.RpToTrans(R_instant_l, position_instant_l)
 
                 R_init_r = T_init_r[:3, :3]
                 R_final_r = T_final_r[:3, :3]
                 position_init_r = T_init_r[:3, 3]
                 position_final_r = T_final_r[:3, 3]
-                position_instant_r = position_init_r + s * (position_final_r - position_init_r)
                 R_instant_r = R_init_r @ self.MatrixExp3(self.MatrixLog3(R_init_r.T @ R_final_r) * s)
+
+                if traj_type == "ellipse":
+                    a = 0.15 #major
+                    b = 0.05 #minor
+                    """x = position_init_l[0]
+                    y = position_init_l[1] + a*(np.cos(2*np.pi*s)-1)
+                    z = position_init_l[2] + b*(np.sin(2*np.pi*s)-1)
+                    position_instant_l = np.array([x,y,z])"""
+
+                    x = position_init_r[0]
+                    y = position_init_r[1] + a*(np.cos(2*np.pi*s)-1)
+                    z = position_init_r[2] + b*(np.sin(2*np.pi*s))
+                    position_instant_r = np.array([x,y,z])
+                    position_instant_l = position_init_l + s * (position_final_l - position_init_l)
+                    
+                else:
+                    position_instant_l = position_init_l + s * (position_final_l - position_init_l)
+                    position_instant_r = position_init_r + s * (position_final_r - position_init_r)
+                
+                T_instant_l = self.RpToTrans(R_instant_l, position_instant_l)
                 T_instant_r = self.RpToTrans(R_instant_r, position_instant_r)
     
             if self.T_prev_l is None:
@@ -749,7 +780,7 @@ class TrajectoryGenerator():
                 twist_l = T_instant_dot_l@self.TransInv(T_instant_l)
                 twist_r = T_instant_dot_r@self.TransInv(T_instant_r)
             if self.ref_frame == "dh":
-                posedot_l = self.se3ToVec(twist_l) - np.concatenate((np.array([0,0,0]), twist_l[:3,:3]@T_instant_l[:3,3]))
+                posedot_l = self.se3ToVec(twist_l) + np.concatenate((np.array([0,0,0]), twist_l[:3,:3]@T_instant_l[:3,3]))
                 posedot_r = self.se3ToVec(twist_r) + np.concatenate((np.array([0,0,0]), twist_r[:3,:3]@T_instant_r[:3,3]))
             else:
                 posedot_l = self.se3ToVec(twist_l)
@@ -881,14 +912,14 @@ class TrajectoryGenerator():
             ])
 
         JJT_l = Jl.T @ Jl    ## 7x7
-        JJT_l_ = JJT_l + 0.001*np.eye(7)
+        JJT_l_ = JJT_l + self.lambda_(lavda_max=self.lavda_max, alpha=self.alpha, J=Jl)*np.eye(7)
         if np.linalg.det(JJT_l_) != 0:
             JJT_inv_l = np.linalg.inv(JJT_l_) @ Jl.T
         else:
             JJT_inv_l = np.linalg.pinv(JJT_l_) @ Jl.T 
 
         JJT_r = Jr.T @ Jr    ## 7x7
-        JJT_r_ = JJT_r + 0.001*np.eye(7)
+        JJT_r_ = JJT_r + self.lambda_(lavda_max=self.lavda_max, alpha=self.alpha, J=Jr)*np.eye(7)
         if np.linalg.det(JJT_r_) != 0:
             JJT_inv_r = np.linalg.inv(JJT_r_) @ Jr.T
         else:
@@ -964,7 +995,13 @@ class TrajectoryGenerator():
             oe = offset_d-offset_a
         return oe
 
-    def controller(self, J, JJT_inv, T_instant, T_actual, posedot, q_dot_constraints, offset_error,controller_switch):
+    def controller(self, J, JJT_inv, T_instant, T_actual, posedot, q_dot_constraints, q_dot_mi, beta, offset_error,controller_switch):
+        """case 1:
+                2:
+                3:
+                4:
+                5: blending->manipulability and limit constraints
+                """
         match controller_switch:
             case '0':
                 if self.ref_frame == "body":
@@ -1001,12 +1038,9 @@ class TrajectoryGenerator():
                     pose = np.concatenate((self.rot2eul(T_instant[:3,:3]), T_instant[:3,3]))
                     pose_a = np.concatenate((self.rot2eul(T_actual[:3,:3]), T_actual[:3,3]))
                     joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(pose).reshape(6,1)-np.array(pose_a).reshape(6,1))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
-                    #joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
                 return joint_states_dot_inst
             case '4':
                 if self.ref_frame == "body":
-                    #print(f"foffset_error:{offset_error}")
-                    #print(f"self.kc@self.se3ToVec(self.MatrixLog6(offset_error)):{self.kc@self.se3ToVec(self.MatrixLog6(offset_error))}")
                     joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)+self.kc@(self.se3ToVec(self.MatrixLog6(offset_error))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
                 elif self.ref_frame == "space":
                     joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1) +self.kc@self.se3ToVec(self.MatrixLog6(offset_error))) + (np.eye(7)-JJT_inv@J)@ q_dot_constraints
@@ -1015,14 +1049,51 @@ class TrajectoryGenerator():
                     pose_a = np.concatenate((self.rot2eul(T_actual[:3,:3]), T_actual[:3,3]))
                     joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(pose).reshape(6,1)-np.array(pose_a).reshape(6,1))) + self.kc@offset_error.reshape(6,1)+(np.eye(7)-JJT_inv@J)@ q_dot_constraints
                 return joint_states_dot_inst
+            case '5':
+                if self.ref_frame == "body":
+                    joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)+self.kc@(self.se3ToVec(self.MatrixLog6(offset_error))).reshape(6,1)) + (np.eye(7)-JJT_inv@J)@ ((1-beta)*q_dot_constraints + beta*q_dot_mi)
+                elif self.ref_frame == "space":
+                    joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1) +self.kc@self.se3ToVec(self.MatrixLog6(offset_error))) + (np.eye(7)-JJT_inv@J)@ ((1-beta)*q_dot_constraints + beta*q_dot_mi)
+                else:
+                    pose = np.concatenate((self.rot2eul(T_instant[:3,:3]), T_instant[:3,3]))
+                    pose_a = np.concatenate((self.rot2eul(T_actual[:3,:3]), T_actual[:3,3]))
+                    joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1)+ self.k_ @ (np.array(pose).reshape(6,1)-np.array(pose_a).reshape(6,1))) + self.kc@offset_error.reshape(6,1)+(np.eye(7)-JJT_inv@J)@ ((1-beta)*q_dot_constraints + beta*q_dot_mi)
+                return joint_states_dot_inst
             case _:
                 raise ValueError(f"Unknown controller type: {controller_switch}")
             
+    def manipulability_index(self, J):
+        _, s, _ = np.linalg.svd(J@J.T)
+        omega = reduce(operator.mul, s, 1)
+        return omega
+    
+    def lambda_(self, J, lavda_max, alpha):
+        return lavda_max*np.e**(-alpha*self.manipulability_index(J=J))
 
-    def cal_q_dot_constraints(self,t, traj_time, theta,f='fullbody'):
+    
+    def cal_q_dot_constraints(self,t, traj_time, Jl_, Jr_, theta,f='fullbody'):
+        print(f"==================================== inside ===============================")
         l1,l2,l3,l4,l5 = self.dh_l
+        beta = None
+        q_dot_mi = None
         if f == 'fullbody':
             q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
+        elif f == 'blending':
+            q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
+
+            omega_l = self.manipulability_index(J=Jl_)
+            omega_r = self.manipulability_index(J=Jr_)
+            print(f"===============================================q_dot_lmi:{self.joint_states_prev[0:7]}")
+            q_dot_lmi = (omega_l - self.omega_l_prev)/(theta[0:7]-self.joint_states_prev[0:7]).reshape(7,1)
+            q_dot_rmi = (omega_r - self.omega_r_prev)/(theta[7:14]-self.joint_states_prev[7:14]).reshape(7,1)
+            
+            q_dot_mi = np.vstack((q_dot_lmi, q_dot_rmi))
+
+            beta_l = 1.0/(1+np.e**(self.k*(omega_l-self.omega_)))
+            beta_r = 1.0/(1+np.e**(self.k*(omega_r-self.omega_)))
+            beta = np.vstack((beta_l, beta_r))
+            self.omega_l_prev = omega_l
+            self.omega_r_prev = omega_r
         else:
             #     right arm
             omega_r = np.array([
@@ -1068,11 +1139,8 @@ class TrajectoryGenerator():
             T_actual_l = self.FKinBody(M_el, screwlist_l, theta[0:4])  # [position, orientation]
             T_actual_r = self.FKinBody(M_er, screwlist_r, theta[7:11])
 
-            #print(f"T_actual_r:{T_actual_r}")
-
             Jl = self.JacobianBody(screwlist_l, theta[0:4]) # 6x7
             Jl = Jl[3:, :]
-            #print(f"Jl:{Jl}")
             Jr = self.JacobianBody(screwlist_r, theta[7:11]) # 6x7
             Jr = Jr[3:, :]
             JJT_l = Jl.T @ Jl    ## 4x4
@@ -1092,7 +1160,6 @@ class TrajectoryGenerator():
             center_r = np.array([0.0933, -0.2815, -0.2014])
             center_l = np.array([0.0933, 0.2815, -0.2014])
 
-            #s = 10*(t/traj_time)**3-15*(t/traj_time)**4+6*(t/traj_time)**5
             plane = np.array([1,0,0])
             r = 0.199
 
@@ -1105,26 +1172,16 @@ class TrajectoryGenerator():
                 ang_l = -0.5*np.pi*s - 0.5*np.pi
             position_inst_l = center_l + r*(np.array([0.0, np.cos(ang_l), np.sin(ang_l)])) 
             position_act_l = T_actual_l[:3, 3]
-            #print(f"T_actual_r[:3, 3]:{T_actual_r[:3, 3]},   position_inst:{position_inst},   position_inst t:{position_inst.reshape(3,1)}")
 
             error_l = position_inst_l-position_act_l
             vec_l = position_act_l-center_l
             vec_hat_l = vec_l/np.linalg.norm(vec_l)
-            #print(f"vec_hat_r:{vec_hat_r}")
-            
             tan_vec_l = np.cross(plane, vec_hat_l)
-            #print(f"tan_vec_r:{tan_vec_r}")
-            #tan_vec_r = np.cross(plane, vec_hat_r)
-            
             error_tan_l = np.dot(error_l, tan_vec_l)*tan_vec_l
-            
             vel_l = 1*error_tan_l
             q_dot_constraints_l = JJT_inv_l@vel_l.reshape(3,1)
-            
-            #print(f"q_dot_constraints_r: {q_dot_constraints_r},     {np.array([0.0, 0.0, 0.0])}")
             q_dot_constraints_l = np.vstack((q_dot_constraints_l, np.array([0.0, 0.0, 0.0]).reshape(3,1)))
 
-            
             if t<=tc:
                 s = 10*(t/tc)**3-15*(t/tc)**4+6*(t/tc)**5
                 ang_r = -0.5*np.pi*s
@@ -1133,33 +1190,21 @@ class TrajectoryGenerator():
                 ang_r = (0.5*np.pi*s)+0.5*np.pi
             position_inst_r = center_r + r*(np.array([0.0, np.cos(ang_r), np.sin(ang_r)])) 
             position_act_r = T_actual_r[:3, 3]
-            #print(f"T_actual_r[:3, 3]:{T_actual_r[:3, 3]},   position_inst:{position_inst},   position_inst t:{position_inst.reshape(3,1)}")
 
             error_r = position_inst_r-position_act_r
             vec_r = position_act_r-center_r
-            vec_hat_r = vec_r/np.linalg.norm(vec_r)
-            #print(f"vec_hat_r:{vec_hat_r}")
-            
+            vec_hat_r = vec_r/np.linalg.norm(vec_r)            
             tan_vec_r = np.cross(plane, vec_hat_r)
-            #print(f"tan_vec_r:{tan_vec_r}")
-            #tan_vec_r = np.cross(plane, vec_hat_r)
-            
             error_tan_r = np.dot(error_r, tan_vec_r)*tan_vec_r
             
             vel_r = 1*error_tan_r
             q_dot_constraints_r = JJT_inv_r@vel_r.reshape(3,1)
-            
-            #print(f"q_dot_constraints_r: {q_dot_constraints_r},     {np.array([0.0, 0.0, 0.0])}")
             q_dot_constraints_r = np.vstack((q_dot_constraints_r, np.array([0.0, 0.0, 0.0]).reshape(3,1)))
-            #print(f"q_dot_constraints_r:{q_dot_constraints_r}")
             q_dot_constraints = np.vstack((q_dot_constraints_l, q_dot_constraints_r))
-            #print(f"q_dot_constraints:{q_dot_constraints}")
-            #print(f"after:{(self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)}")
-
-        return q_dot_constraints
+        return q_dot_constraints, q_dot_mi, beta
 
     ### ======================== main generator ======================
-    def joints_trajectory(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch, nullspace_motion):
+    def joints_trajectory(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch, nullspace_motion, traj_type):
         if t>traj_time:
             t = traj_time
             if not self.completion_f:
@@ -1167,24 +1212,24 @@ class TrajectoryGenerator():
                 self.completion_f = True
             return self.joint_states_prev
         
-        _, T_instant_l, posedot_l, _, T_instant_r, posedot_r = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r)
+        _, T_instant_l, posedot_l, _, T_instant_r, posedot_r = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r, traj_type=traj_type)
 
         Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta)
         T_actual_l, T_actual_r = self.fk(theta=theta)
+        #print(f"T_instant_l:{T_instant_l}, Jl:{Jl}")
         
-         
         #---------- Null space condition----------
-        
-        q_dot_constraints = self.cal_q_dot_constraints(t, traj_time, theta, f=nullspace_motion)
-        #q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
+        if self.joint_states_prev is None:
+            self.joint_states_prev = theta
+        q_dot_constraints, q_dot_mi, beta = self.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_= Jl, Jr_= Jr, theta=theta, f= nullspace_motion)
+        #print(f"++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++")
+        print(f"q_dot_constraints:{q_dot_constraints}, q_dot_mi:{q_dot_mi}, beta:{beta}")
         offset_error_l = self.offset_error(T_instant_l, T_actual_l, T_instant_r, T_actual_r)
         offset_error_r = self.offset_error(T_instant_r, T_actual_r, T_instant_l, T_actual_l)
 
-        joint_states_dot_inst_l = self.controller(Jl, JJT_inv_l, T_instant_l, T_actual_l, posedot_l, q_dot_constraints[0:7], offset_error_l,controller_switch=controller_switch)
-        joint_states_dot_inst_r = self.controller(Jr, JJT_inv_r, T_instant_r, T_actual_r, posedot_r, q_dot_constraints[7:14], offset_error_r,controller_switch=controller_switch)
+        joint_states_dot_inst_l = self.controller(Jl, JJT_inv_l, T_instant_l, T_actual_l, posedot_l, q_dot_constraints[0:7], q_dot_mi[0:7], beta[0], offset_error_l,controller_switch=controller_switch)
+        joint_states_dot_inst_r = self.controller(Jr, JJT_inv_r, T_instant_r, T_actual_r, posedot_r, q_dot_constraints[7:14], q_dot_mi[7:14], beta[1], offset_error_r,controller_switch=controller_switch)
         
-        if self.joint_states_prev is None:
-            self.joint_states_prev = theta
         joint_states_desired_l = self.integrate_joint_positions(np.array(joint_states_dot_inst_l).flatten(), self.joint_states_prev[0:7], 1/self.sampling_frequency)
         joint_states_desired_r = self.integrate_joint_positions(np.array(joint_states_dot_inst_r).flatten(), self.joint_states_prev[7:14], 1/self.sampling_frequency)
         joint_states_desired = np.concatenate((joint_states_desired_l, joint_states_desired_r))
@@ -1193,15 +1238,15 @@ class TrajectoryGenerator():
             print(f"-------------Executing trajectory-------------------")
         return joint_states_desired
         
-    def get_joints(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch='3', nullspace_motion='fullbody'):
-        return self.joints_trajectory(t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch, nullspace_motion)
+    def get_joints(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch='3', nullspace_motion='fullbody', traj_type="screw"):
+        return self.joints_trajectory(t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch=controller_switch, nullspace_motion=nullspace_motion, traj_type=traj_type)
     
-    def get_pose(self, t, theta, traj_time, T_init_l, T_final_l, T_init_r, T_final_r):
+    def get_pose(self, t, theta, traj_time, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw"):
         T_actual_l, T_actual_r = self.fk(theta=theta)
         pose_al = np.concatenate((self.rot2eul(T_actual_l[:3,:3]), T_actual_l[:3,3]))
         pose_ar = np.concatenate((self.rot2eul(T_actual_r[:3,:3]), T_actual_r[:3,3]))
 
-        _, T_instant_l, _, _, T_instant_r, _ = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r)
+        _, T_instant_l, _, _, T_instant_r, _ = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r, traj_type=traj_type)
         pose_dl = np.concatenate((self.rot2eul(T_instant_l[:3,:3]), T_instant_l[:3,3]))
         pose_dr = np.concatenate((self.rot2eul(T_instant_r[:3,:3]), T_instant_r[:3,3]))
         return np.concatenate((pose_al, pose_ar)), np.concatenate((pose_dl, pose_dr))
@@ -1213,7 +1258,7 @@ if __name__== "__main__":
     traj_type = "screw"
     ref_frame = "space"
     controller_switch = '3'
-    planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, traj_type=traj_type, ref_frame=ref_frame, controller_switch=controller_switch)
+    planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, ref_frame=ref_frame, controller_switch=controller_switch)
  
     
     """l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
@@ -1225,5 +1270,12 @@ if __name__== "__main__":
                                 [-1, 0, 0, -l1-l2], 
                                 [0, 0, -1, -l3-l4-l5], 
                                 [0, 0, 0, 1]])"""
-    print(planner_obj.jacobian([0.0 for _ in range(14)]))
+    Jl = np.eye(6,7)
+    Jr = np.eye(6,7)
+    t=0.1
+    traj_time = 5.0
+
+    #print(planner_obj.jacobian([0.0 for _ in range(14)]))
+    ql, qmi, b = planner_obj.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_=Jl, Jr_=Jr, theta=[0.0 for _ in range(14)],f='blending')
+    print(f"ql:{ql}, qmi:{qmi}, b:{b}:, {b[0]}, {b[1]}")
    
