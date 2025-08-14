@@ -44,7 +44,7 @@ class TrajectoryGenerator():
         #-----------------------------------------------------------------------
         #-----------------------------------------------------------------------
         # ------modify accordingly-------
-        self.k_ = 0.1*np.array([[1.777,0,0,0,0,0],
+        self.k_ = np.array([[1.777,0,0,0,0,0],
                             [0,1.777,0,0,0,0],
                             [0,0,1.777,0,0,0],
                             [0,0,0,1.777,0,0],
@@ -742,8 +742,8 @@ class TrajectoryGenerator():
                 R_instant_r = R_init_r @ self.MatrixExp3(self.MatrixLog3(R_init_r.T @ R_final_r) * s)
 
                 if traj_type == "ellipse":
-                    a = 0.15 #major
-                    b = 0.05 #minor
+                    a = 0.2 #major
+                    b = 0.1 #minor
                     """x = position_init_l[0]
                     y = position_init_l[1] + a*(np.cos(2*np.pi*s)-1)
                     z = position_init_l[2] + b*(np.sin(2*np.pi*s)-1)
@@ -1072,26 +1072,36 @@ class TrajectoryGenerator():
 
     
     def cal_q_dot_constraints(self,t, traj_time, Jl_, Jr_, theta,f='fullbody'):
-        print(f"==================================== inside ===============================")
+        #print(f"==================================== inside ===============================")
+        theta = theta[0:14]
         l1,l2,l3,l4,l5 = self.dh_l
-        beta = None
-        q_dot_mi = None
+        beta = np.zeros((2,1))
+        q_dot_mi = np.zeros((14,1))
+        omega = None
         if f == 'fullbody':
             q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
         elif f == 'blending':
+
             q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
 
             omega_l = self.manipulability_index(J=Jl_)
             omega_r = self.manipulability_index(J=Jr_)
-            print(f"===============================================q_dot_lmi:{self.joint_states_prev[0:7]}")
-            q_dot_lmi = (omega_l - self.omega_l_prev)/(theta[0:7]-self.joint_states_prev[0:7]).reshape(7,1)
-            q_dot_rmi = (omega_r - self.omega_r_prev)/(theta[7:14]-self.joint_states_prev[7:14]).reshape(7,1)
+            #print(f"===============================================theta:{theta}, self.joint_states_prev:{self.joint_states_prev},np.subtract(theta-self.joint_states_prev):{np.subtract(np.array(theta),np.array(self.joint_states_prev))}")
+            thetad = np.round(np.subtract(np.array(theta),np.array(self.joint_states_prev)), decimals=5)
+            #print(f"thetad:{thetad}")
+            if np.any(thetad==0):
+                q_dot_lmi = np.array([0.0 for _ in range(7)]).reshape(7,1)
+                q_dot_rmi = np.array([0.0 for _ in range(7)]).reshape(7,1)
+            else:
+                q_dot_lmi = (omega_l - self.omega_l_prev)/thetad[0:7].reshape(7,1)
+                q_dot_rmi = (omega_r - self.omega_r_prev)/thetad[7:14].reshape(7,1)
             
             q_dot_mi = np.vstack((q_dot_lmi, q_dot_rmi))
 
             beta_l = 1.0/(1+np.e**(self.k*(omega_l-self.omega_)))
             beta_r = 1.0/(1+np.e**(self.k*(omega_r-self.omega_)))
             beta = np.vstack((beta_l, beta_r))
+            omega = np.concatenate(([omega_l], [omega_r]))
             self.omega_l_prev = omega_l
             self.omega_r_prev = omega_r
         else:
@@ -1201,7 +1211,7 @@ class TrajectoryGenerator():
             q_dot_constraints_r = JJT_inv_r@vel_r.reshape(3,1)
             q_dot_constraints_r = np.vstack((q_dot_constraints_r, np.array([0.0, 0.0, 0.0]).reshape(3,1)))
             q_dot_constraints = np.vstack((q_dot_constraints_l, q_dot_constraints_r))
-        return q_dot_constraints, q_dot_mi, beta
+        return q_dot_constraints, q_dot_mi, beta, omega
 
     ### ======================== main generator ======================
     def joints_trajectory(self, t, traj_time, theta, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch, nullspace_motion, traj_type):
@@ -1221,9 +1231,9 @@ class TrajectoryGenerator():
         #---------- Null space condition----------
         if self.joint_states_prev is None:
             self.joint_states_prev = theta
-        q_dot_constraints, q_dot_mi, beta = self.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_= Jl, Jr_= Jr, theta=theta, f= nullspace_motion)
+        q_dot_constraints, q_dot_mi, beta, omega = self.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_= Jl, Jr_= Jr, theta=theta, f= nullspace_motion)
         #print(f"++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++")
-        print(f"q_dot_constraints:{q_dot_constraints}, q_dot_mi:{q_dot_mi}, beta:{beta}")
+        #print(f"q_dot_constraints:{q_dot_constraints}, q_dot_mi:{q_dot_mi}, beta:{beta}")
         offset_error_l = self.offset_error(T_instant_l, T_actual_l, T_instant_r, T_actual_r)
         offset_error_r = self.offset_error(T_instant_r, T_actual_r, T_instant_l, T_actual_l)
 
@@ -1250,6 +1260,12 @@ class TrajectoryGenerator():
         pose_dl = np.concatenate((self.rot2eul(T_instant_l[:3,:3]), T_instant_l[:3,3]))
         pose_dr = np.concatenate((self.rot2eul(T_instant_r[:3,:3]), T_instant_r[:3,3]))
         return np.concatenate((pose_al, pose_ar)), np.concatenate((pose_dl, pose_dr))
+    
+    def get_mi_params(self, t, traj_time, theta,nullspace_motion='blending'):
+        Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta[0:14])
+        _, _, beta, omega = self.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_=Jl, Jr_=Jr, theta=theta, f=nullspace_motion)
+        lamb = np.concatenate(([self.lambda_(J=Jl, lavda_max=self.lavda_max, alpha=self.alpha)], [self.lambda_(J=Jr, lavda_max=self.lavda_max, alpha=self.alpha)]))
+        return np.vstack((beta, omega.reshape(2,1), lamb.reshape(2,1)))
   
 
     

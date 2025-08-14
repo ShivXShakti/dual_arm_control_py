@@ -43,8 +43,8 @@ class PositionCommander(Node):
                                  [0, 0.0872, 0.9962, l1+l2], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
-        self.T_pre_grasp_r = np.array([[0, 0, 1, 0.4], 
-                                 [0, -1, 0, -l1-l2], 
+        self.T_pre_grasp_r = np.array([[0, 0, 1, 0.5], 
+                                 [0, -1, 0, -0.32], 
                                  [1, 0, 0, -l3-0.1], 
                                  [0, 0, 0, 1]])
         
@@ -105,12 +105,13 @@ class PositionCommander(Node):
         self.declare_parameter('traj_type', 'screw')
         self.declare_parameter('ref_frame', 'body')
         self.declare_parameter('nullspace_motion', 'fullbody')
-        
         self.declare_parameter('controller_switch', '3')
         self.declare_parameter('use_fake_hardware', True)
         self.declare_parameter('data_save_path', "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data")
         self.declare_parameter('pose_pub_f', False)
         self.declare_parameter('desired_js_pub_f', False)
+        self.declare_parameter('blending_params_pub_f', False)
+        
         
         self.sampling_frequency = self.get_parameter('sampling_frequency').get_parameter_value().double_value
         self.traj_type = self.get_parameter('traj_type').get_parameter_value().string_value
@@ -121,6 +122,7 @@ class PositionCommander(Node):
         self.data_save_path = self.get_parameter('data_save_path').get_parameter_value().string_value
         self.pose_pub_f = self.get_parameter('pose_pub_f').get_parameter_value().bool_value
         self.desired_js_pub_f = self.get_parameter('desired_js_pub_f').get_parameter_value().bool_value
+        self.blending_params_pub_f = self.get_parameter('blending_params_pub_f').get_parameter_value().bool_value
         
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
@@ -129,6 +131,8 @@ class PositionCommander(Node):
                 self.desired_js_pub = self.create_publisher(Float64MultiArray,"desired/joint_states",10)
         if self.pose_pub_f:
                 self.traj_pose_pub = self.create_publisher(Float64MultiArray,"traj/pose",10)
+        if self.blending_params_pub_f:
+                self.blending_params_pub = self.create_publisher(Float64MultiArray,"blending/params/beta_omega_alpha",10)
     
         self.dh_l = self.planner_obj.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -193,6 +197,20 @@ class PositionCommander(Node):
     def gripper_status_callback(self,msg):
         self.gripper_callback_status = True
 
+    def get_planner_params(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody'):
+        if self.pose_pub_f:
+            pose_a, pose_d = self.planner_obj.get_pose(t=t_counter, theta=current_js, traj_time=traj_time, T_init_l=T_init_l, T_final_l=T_final_l,
+                                            T_init_r=T_init_r, T_final_r=T_final_r, traj_type=traj_type)
+            dpose = np.concatenate(([self.t_counter],pose_a, pose_d))
+            print(f"dpose:{dpose}")
+            pose = Float64MultiArray()
+            pose.data = [dpose[i] for i in range(len(dpose))]
+            self.traj_pose_pub.publish(pose)
+        if self.blending_params_pub_f:
+            beta_omega_lambda = self.planner_obj.get_mi_params(t=t_counter, traj_time=traj_time, theta=current_js,nullspace_motion=nullspace_motion)
+            bol = Float64MultiArray()
+            bol.data = [beta_omega_lambda.reshape(6,1).squeeze()[i] for i in range(len(beta_omega_lambda))]
+            self.traj_pose_pub.publish(bol)
     def both_arm_cmd(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody'):
         joints = self.planner_obj.get_joints(t=t_counter, traj_time=traj_time,
                                                     theta=[current_js[0], current_js[1], current_js[2], current_js[3],
@@ -413,13 +431,8 @@ class PositionCommander(Node):
                 joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_init_l,
                                     T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r, controller_switch=self.controller_switch, traj_type=self.traj_type, nullspace_motion=self.nullspace_motion)
                 self.prev_joints = joints
-                if self.pose_pub_f:
-                    pose_a, pose_d = self.planner_obj.get_pose(t=self.t_counter, theta=angle, traj_time=self.t1, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
-                                                   T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r, traj_type=self.traj_type)
-                    dpose = np.concatenate(([self.t_counter],pose_a, pose_d))
-                    pose = Float64MultiArray()
-                    pose.data = [dpose[i] for i in range(len(dpose))]
-                    self.traj_pose_pub.publish(pose)
+                self.get_planner_params(t_counter=self.t_counter, current_js=angle, traj_time=self.t1, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
+                                        T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r, traj_type=self.traj_type, controller_switch=self.controller_switch, nullspace_motion=self.nullspace_motion)
             
             #------ Pose-------
             elif self.t_counter <= self.tc2:
@@ -432,13 +445,8 @@ class PositionCommander(Node):
                                     T_init_r=self.T_pre_grasp_r, T_final_r=self.T_pre_grasp_r, controller_switch=self.controller_switch, traj_type="ellipse", nullspace_motion=self.nullspace_motion)
                 self.prev_joints = joints
 
-                if self.pose_pub_f:
-                    pose_a, pose_d = self.planner_obj.get_pose(t=self.t_counter-self.tc1, theta=angle, traj_time=self.t2, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
-                                                   T_init_r=self.T_pre_grasp_r, T_final_r=self.T_pre_grasp_r, traj_type="ellipse")
-                    dpose = np.concatenate(([self.t_counter], pose_a, pose_d))
-                    pose = Float64MultiArray()
-                    pose.data = [dpose[i] for i in range(len(dpose))]
-                    self.traj_pose_pub.publish(pose)
+                self.get_planner_params(t_counter=self.t_counter-self.tc1, current_js=angle, traj_time=self.t2, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
+                                        T_init_r=self.T_pre_grasp_r, T_final_r=self.T_pre_grasp_r, traj_type="ellipse", controller_switch=self.controller_switch, nullspace_motion=self.nullspace_motion)
             
             ############# Task 3 : return #############
             elif self.t_counter <= self.tc3:
@@ -450,13 +458,8 @@ class PositionCommander(Node):
                                             T_init_r=self.T_pre_grasp_r, T_final_r=self.T_init_r, controller_switch=self.controller_switch, traj_type=self.traj_type, nullspace_motion=self.nullspace_motion)
                 self.prev_joints = joints
 
-                if self.pose_pub_f:
-                    pose_a, pose_d = self.planner_obj.get_pose(t=self.t_counter-self.tc2, theta=angle, traj_time=self.return_t, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
-                                                   T_init_r=self.T_pre_grasp_r, T_final_r=self.T_init_r, traj_type=self.traj_type)
-                    dpose = np.concatenate(([self.t_counter],pose_a, pose_d))
-                    pose = Float64MultiArray()
-                    pose.data = [dpose[i] for i in range(len(dpose))]
-                    self.traj_pose_pub.publish(pose)
+                self.get_planner_params(t_counter=self.t_counter-self.tc2, current_js=angle, traj_time=self.return_t, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
+                                        T_init_r=self.T_pre_grasp_r, T_final_r=self.T_init_r, traj_type=self.traj_type, controller_switch=self.controller_switch, nullspace_motion=self.nullspace_motion)
             else:
                 self.get_logger().info(f"Before end of task time => holding same position. Please check planning conditions.")
                 self.hold_arms(js_prev=self.prev_joints)

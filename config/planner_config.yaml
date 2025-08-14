@@ -3,10 +3,11 @@ position_commander:
     sampling_frequency: 100.0
     traj_typ: "screw"
     ref_frame: "body" 
-    nullspace_motion: "blending"
-    controller_switch: '5'
+    nullspace_motion: "fullbody"
+    controller_switch: '3'
     use_fake_hardware: true
     data_save_path: "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/"
-    pose_pub_f: false
+    pose_pub_f: true
     desired_js_pub_f: false
+    blending_params_pub_f: true
 
