@@ -788,7 +788,7 @@ class TrajectoryGenerator():
 
             return None, T_instant_l, posedot_l, None, T_instant_r, posedot_r
     
-    def jacobian(self, theta):
+    def jacobian(self, theta, nullspace_motion="fullbody"):
         if self.ref_frame == "body":
             Jl = self.JacobianBody(self.screwlist_l, theta[0:7]) # 6x7
             Jr = self.JacobianBody(self.screwlist_r, theta[7:14]) # 6x7
@@ -912,14 +912,14 @@ class TrajectoryGenerator():
             ])
 
         JJT_l = Jl.T @ Jl    ## 7x7
-        JJT_l_ = JJT_l + self.lambda_(lavda_max=self.lavda_max, alpha=self.alpha, J=Jl)*np.eye(7)
+        JJT_l_ = JJT_l + self.lambda_(lavda_max=self.lavda_max, alpha=self.alpha, J=Jl, blending=nullspace_motion)*np.eye(7)
         if np.linalg.det(JJT_l_) != 0:
             JJT_inv_l = np.linalg.inv(JJT_l_) @ Jl.T
         else:
             JJT_inv_l = np.linalg.pinv(JJT_l_) @ Jl.T 
 
         JJT_r = Jr.T @ Jr    ## 7x7
-        JJT_r_ = JJT_r + self.lambda_(lavda_max=self.lavda_max, alpha=self.alpha, J=Jr)*np.eye(7)
+        JJT_r_ = JJT_r + self.lambda_(lavda_max=self.lavda_max, alpha=self.alpha, J=Jr, blending=nullspace_motion)*np.eye(7)
         if np.linalg.det(JJT_r_) != 0:
             JJT_inv_r = np.linalg.inv(JJT_r_) @ Jr.T
         else:
@@ -1067,17 +1067,20 @@ class TrajectoryGenerator():
         omega = reduce(operator.mul, s, 1)
         return omega
     
-    def lambda_(self, J, lavda_max, alpha):
-        return lavda_max*np.e**(-alpha*self.manipulability_index(J=J))
+    def lambda_(self, J, lavda_max, alpha, blending):
+        if blending=="blending":
+            l = lavda_max*np.e**(-alpha*self.manipulability_index(J=J))
+        else:
+            l = 0.01
+        return l
 
-    
     def cal_q_dot_constraints(self,t, traj_time, Jl_, Jr_, theta,f='fullbody'):
         #print(f"==================================== inside ===============================")
         theta = theta[0:14]
         l1,l2,l3,l4,l5 = self.dh_l
         beta = np.zeros((2,1))
         q_dot_mi = np.zeros((14,1))
-        omega = None
+        omega = np.zeros((2,1))
         if f == 'fullbody':
             q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
         elif f == 'blending':
@@ -1224,7 +1227,7 @@ class TrajectoryGenerator():
         
         _, T_instant_l, posedot_l, _, T_instant_r, posedot_r = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r, traj_type=traj_type)
 
-        Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta)
+        Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta, nullspace_motion=nullspace_motion)
         T_actual_l, T_actual_r = self.fk(theta=theta)
         #print(f"T_instant_l:{T_instant_l}, Jl:{Jl}")
         
@@ -1262,9 +1265,9 @@ class TrajectoryGenerator():
         return np.concatenate((pose_al, pose_ar)), np.concatenate((pose_dl, pose_dr))
     
     def get_mi_params(self, t, traj_time, theta,nullspace_motion='blending'):
-        Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta[0:14])
+        Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta[0:14], nullspace_motion=nullspace_motion)
         _, _, beta, omega = self.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_=Jl, Jr_=Jr, theta=theta, f=nullspace_motion)
-        lamb = np.concatenate(([self.lambda_(J=Jl, lavda_max=self.lavda_max, alpha=self.alpha)], [self.lambda_(J=Jr, lavda_max=self.lavda_max, alpha=self.alpha)]))
+        lamb = np.concatenate(([self.lambda_(J=Jl, lavda_max=self.lavda_max, alpha=self.alpha, blending=nullspace_motion)], [self.lambda_(J=Jr, lavda_max=self.lavda_max, alpha=self.alpha, blending=nullspace_motion)]))
         return np.vstack((beta, omega.reshape(2,1), lamb.reshape(2,1)))
   
 

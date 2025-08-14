@@ -23,11 +23,11 @@ class PositionCommander(Node):
 
     def modify_accordingly(self):
         l1,l2,l3,l4,l5 = self.dh_l
-        self.t1=10
-        self.t2=10
-        self.t3=10
-        self.t_offset = 5
-        self.return_t=10   
+        self.t1=20
+        self.t2=20
+        self.t3=20
+        self.t_offset = 10
+        self.return_t=20   
         self.grasp_t = 2     
 
         self.tc1 = self.t1
@@ -40,32 +40,32 @@ class PositionCommander(Node):
         self.total_time= self.tc7
 
         self.hold_f = False
-        self.hold_t = self.tc7
+        self.hold_t = self.tc2
 
         
         self.T_pre_grasp_l = np.array([[0, 0.7071, -0.7071, 0.4], 
                                  [0, 0.7071, 0.7071, l1+l2], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
-        self.T_pre_grasp_r = np.array([[1, 0, 0, 0.4], 
-                                 [0, -1, 0, -l1-l2], 
-                                 [0, 0, -1, -l3+0.1], 
+        self.T_pre_grasp_r = np.array([[1, 0, 0, 0.5], 
+                                 [0, -1, 0, -0.32], 
+                                 [0, 0, -1, -l3], 
                                  [0, 0, 0, 1]])
         
         self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
                                  [0, 0.7071, 0.7071, l1+l2], 
                                  [1, 0, 0, -l3-0.08], 
                                  [0, 0, 0, 1]])
-        self.T_1r = np.array([[1, 0, 0, 0.4], 
+        self.T_1r = np.array([[1, 0, 0, 0.5], 
                                  [0, -1, 0, -l1-l2], 
-                                 [0, 0, -1, -l3], 
+                                 [0, 0, -1, -l3-0.106+0.05], 
                                  [0, 0, 0, 1]])
         
         self.T_post_grasp_l = np.array([[0, 0.7071, -0.7071, 0.5], 
                                  [0, 0.7071, 0.7071, l1+l2], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
-        self.T_post_grasp_r = np.array([[1, 0, 0, 0.4], 
+        self.T_post_grasp_r = np.array([[1, 0, 0, 0.5], 
                                  [0, -1, 0, -l1-l2], 
                                  [0, 0, -1, -l3+0.1], 
                                  [0, 0, 0, 1]])
@@ -74,7 +74,7 @@ class PositionCommander(Node):
                                  [1, 0, 0, l1+l2+l3], 
                                  [0, -1, 0, -l3], 
                                  [0, 0, 0, 1]])
-        self.T_pre_place_r = np.array([[1, 0, 0, 0.4], 
+        self.T_pre_place_r = np.array([[1, 0, 0, 0.5], 
                                  [0, -1, 0, -l1-l2-l3], 
                                  [0, 0, -1, -l3+0.1], 
                                  [0, 0, 0, 1]])
@@ -83,13 +83,13 @@ class PositionCommander(Node):
                                  [1, 0, 0, 0.18], 
                                  [0, -1, 0, -l3-0.02], 
                                  [0, 0, 0, 1]])
-        self.T_2r = np.array([[1, 0, 0, 0.4], 
+        self.T_2r = np.array([[1, 0, 0, 0.5], 
                                  [0, -1, 0, -l1-l2-l3], 
-                                 [0, 0, -1, -l3], 
+                                 [0, 0, -1, -l3-0.07], 
                                  [0, 0, 0, 1]])
         
         self.T_post_place_l = self.T_pre_place_l
-        self.T_post_place_r = np.array([[1, 0, 0, 0.4], 
+        self.T_post_place_r = np.array([[1, 0, 0, 0.5], 
                                  [0, -1, 0, -l1-l2-l3], 
                                  [0, 0, -1, -l3+0.1], 
                                  [0, 0, 0, 1]])
@@ -97,9 +97,9 @@ class PositionCommander(Node):
         self.gripper_cl = [-3.1, 2.7, 103, 40.3,
                            -4.2, 14.8, 105.1, 40.3,
                            -1.4, -7.0, 104.3, 42.5]
-        self.gripper_cr = [-3.1, 2.7, 103, 40.3,
-                           -4.2, 14.8, 105.1, 40.3,
-                           -1.4, -7.0, 104.3, 42.5]
+        self.gripper_cr = [-3.4, -0.3, 69.5, 79,
+                           -30.7, 2.2, 70.4, 76.3,
+                           32, -3.2, 71.3, 77.5]
         
     def do_not_modify(self):
         self.declare_parameter('sampling_frequency', 100.0)
@@ -475,8 +475,8 @@ class PositionCommander(Node):
             # ------ Gripper --------
             elif not self.grasp_for and not self.grasp_fol:
                 if self.gripper_callback_status or self.use_fake_hardware:
-                    langle = np.deg2rad(self.gripper_cl)
-                    rangle = np.deg2rad(self.gripper_cr)
+                    langle = [0]*12
+                    rangle = [0]*12
                     force = [1]*12
                     velocity = [np.pi]*12
                     self.both_gripper_go(langle, rangle, force=force, speed=velocity, grasp_t=self.grasp_t)

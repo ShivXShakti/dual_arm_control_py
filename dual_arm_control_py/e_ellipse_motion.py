@@ -167,6 +167,7 @@ class PositionCommander(Node):
         self.joint_callback_status = False
         self.gripper_callback_status = False
         self.traj_status_pub = self.create_publisher(Bool,"traj/status",10)
+        self.create_subscription(Bool,'/hold_inst',self.hold_inst,10)
         
         if self.use_fake_hardware:
             ##### software  
@@ -183,6 +184,9 @@ class PositionCommander(Node):
             self.gripper_status_sub_ = self.create_subscription(gripper_msgs.msg.TesolloStatus, "/svaya/ui/gripper/status",self.gripper_status_callback,10)
             self.get_logger().info(f"Initialized URS hardware.")
           
+    def hold_inst(self, msg):
+        self.hold_inst_f = msg.data
+
     def js_callback(self, msg):
         if self.use_fake_hardware:
             name_to_position = dict(zip(msg.name, msg.position))
@@ -202,7 +206,6 @@ class PositionCommander(Node):
             pose_a, pose_d = self.planner_obj.get_pose(t=t_counter, theta=current_js, traj_time=traj_time, T_init_l=T_init_l, T_final_l=T_final_l,
                                             T_init_r=T_init_r, T_final_r=T_final_r, traj_type=traj_type)
             dpose = np.concatenate(([self.t_counter],pose_a, pose_d))
-            print(f"dpose:{dpose}")
             pose = Float64MultiArray()
             pose.data = [dpose[i] for i in range(len(dpose))]
             self.traj_pose_pub.publish(pose)
@@ -210,7 +213,7 @@ class PositionCommander(Node):
             beta_omega_lambda = self.planner_obj.get_mi_params(t=t_counter, traj_time=traj_time, theta=current_js,nullspace_motion=nullspace_motion)
             bol = Float64MultiArray()
             bol.data = [beta_omega_lambda.reshape(6,1).squeeze()[i] for i in range(len(beta_omega_lambda))]
-            self.traj_pose_pub.publish(bol)
+            self.blending_params_pub.publish(bol)
     def both_arm_cmd(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody'):
         joints = self.planner_obj.get_joints(t=t_counter, traj_time=traj_time,
                                                     theta=[current_js[0], current_js[1], current_js[2], current_js[3],
@@ -404,6 +407,9 @@ class PositionCommander(Node):
             self.get_logger().info(f"Did not receive joint states... trying again!")
             return
         if self.t_counter>=self.hold_t and self.hold_f:
+            self.hold_arms(js_prev=self.prev_joints)
+            return
+        if self.hold_inst_f:
             self.hold_arms(js_prev=self.prev_joints)
             return
         
