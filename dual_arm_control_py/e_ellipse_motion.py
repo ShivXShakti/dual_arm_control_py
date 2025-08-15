@@ -146,6 +146,7 @@ class PositionCommander(Node):
         self.grasp_fol = False
         self.grasp_fcr = False
         self.grasp_for = False
+        self.pause_unpause_f = False
         
         self.T_init_l = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, l1+l2+l3+l4+l5], 
@@ -167,7 +168,7 @@ class PositionCommander(Node):
         self.joint_callback_status = False
         self.gripper_callback_status = False
         self.traj_status_pub = self.create_publisher(Bool,"traj/status",10)
-        self.create_subscription(Bool,'/hold_inst',self.hold_inst,10)
+        self.create_subscription(Bool,'/pause_unpause',self.pause_unpause,10)
         
         if self.use_fake_hardware:
             ##### software  
@@ -184,8 +185,8 @@ class PositionCommander(Node):
             self.gripper_status_sub_ = self.create_subscription(gripper_msgs.msg.TesolloStatus, "/svaya/ui/gripper/status",self.gripper_status_callback,10)
             self.get_logger().info(f"Initialized URS hardware.")
           
-    def hold_inst(self, msg):
-        self.hold_inst_f = msg.data
+    def pause_unpause(self, msg):
+        self.pause_unpause_f = msg.data
 
     def js_callback(self, msg):
         if self.use_fake_hardware:
@@ -409,8 +410,9 @@ class PositionCommander(Node):
         if self.t_counter>=self.hold_t and self.hold_f:
             self.hold_arms(js_prev=self.prev_joints)
             return
-        if self.hold_inst_f:
+        if self.pause_unpause_f:
             self.hold_arms(js_prev=self.prev_joints)
+            self.get_logger().info(f"pause_unpause_f:{self.pause_unpause_f}")
             return
         
         #----------- TASKS PLANNING ----------
