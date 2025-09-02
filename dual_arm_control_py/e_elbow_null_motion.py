@@ -56,11 +56,11 @@ class PositionCommander(Node):
         
         self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
                                  [0, 0.7071, 0.7071, l1+l2], 
-                                 [1, 0, 0, -l3-0.15], 
+                                 [1, 0, 0, -l3-0.18], 
                                  [0, 0, 0, 1]])
         self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
                                  [0, -0.7071, 0.7071, -l1-l2], 
-                                 [1, 0, 0, -l3-0.15], 
+                                 [1, 0, 0, -l3-0.19], 
                                  [0, 0, 0, 1]])
         
         self.T_post_grasp_l = np.array([[0, 0, -1, l4+l5], 
@@ -69,7 +69,7 @@ class PositionCommander(Node):
                                  [0, 0, 0, 1]])
         self.T_post_grasp_r = np.array([[0, 0, 1, l4+l5], 
                                  [0, -1, 0, -l1-l2], 
-                                 [1, 0, 0, -l3-0.02], 
+                                 [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
         
         self.T_pre_place_l = np.array([[0, 0.7071, -0.7071, 0.5], 
@@ -104,28 +104,39 @@ class PositionCommander(Node):
         self.declare_parameter('sampling_frequency', 100.0)
         self.declare_parameter('traj_type', 'screw')
         self.declare_parameter('ref_frame', 'body')
+        self.declare_parameter('nullspace_motion', 'fullbody')
         self.declare_parameter('controller_switch', '3')
         self.declare_parameter('use_fake_hardware', True)
         self.declare_parameter('data_save_path', "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data")
         self.declare_parameter('pose_pub_f', False)
+        self.declare_parameter('pose_error_pub_f', False)
         self.declare_parameter('desired_js_pub_f', False)
+        self.declare_parameter('blending_params_pub_f', False)
+        
         
         self.sampling_frequency = self.get_parameter('sampling_frequency').get_parameter_value().double_value
         self.traj_type = self.get_parameter('traj_type').get_parameter_value().string_value
         self.ref_frame = self.get_parameter('ref_frame').get_parameter_value().string_value
+        self.nullspace_motion = self.get_parameter('nullspace_motion').get_parameter_value().string_value
         self.controller_switch = self.get_parameter('controller_switch').get_parameter_value().string_value
         self.use_fake_hardware = self.get_parameter('use_fake_hardware').get_parameter_value().bool_value
         self.data_save_path = self.get_parameter('data_save_path').get_parameter_value().string_value
         self.pose_pub_f = self.get_parameter('pose_pub_f').get_parameter_value().bool_value
+        self.pose_error_pub_f = self.get_parameter('pose_error_pub_f').get_parameter_value().bool_value
         self.desired_js_pub_f = self.get_parameter('desired_js_pub_f').get_parameter_value().bool_value
+        self.blending_params_pub_f = self.get_parameter('blending_params_pub_f').get_parameter_value().bool_value
         
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
-        self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, traj_type=self.traj_type, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
+        self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
 
         if self.desired_js_pub_f:
                 self.desired_js_pub = self.create_publisher(Float64MultiArray,"desired/joint_states",10)
         if self.pose_pub_f:
                 self.traj_pose_pub = self.create_publisher(Float64MultiArray,"traj/pose",10)
+        if self.pose_error_pub_f:
+                self.traj_pose_error_pub = self.create_publisher(Float64MultiArray,"traj/pose_error",10)
+        if self.blending_params_pub_f:
+                self.blending_params_pub = self.create_publisher(Float64MultiArray,"blending/params/beta_omega_alpha",10)
     
         self.dh_l = self.planner_obj.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -139,6 +150,7 @@ class PositionCommander(Node):
         self.grasp_fol = False
         self.grasp_fcr = False
         self.grasp_for = False
+        self.pause_play_f = False
         
         self.T_init_l = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, l1+l2+l3+l4+l5], 
@@ -148,7 +160,7 @@ class PositionCommander(Node):
                                  [0, 0, -1, -l1-l2-l3-l4-l5], 
                                  [1, 0, 0, 0], 
                                  [0, 0, 0, 1]])
-        self.get_logger().info(f"Parameters initialized with: \n sampling_frequency:{self.sampling_frequency}, use_fake_hardware:{self.use_fake_hardware}, default controller_switch:{self.controller_switch}, ref_frame:{self.ref_frame},  traj_type:{self.traj_type}" )
+        self.get_logger().info(f"Parameters initialized with: \n sampling_frequency:{self.sampling_frequency}, use_fake_hardware:{self.use_fake_hardware}, default controller_switch:{self.controller_switch}, ref_frame:{self.ref_frame},  traj_type:{self.traj_type}, nullspace_motion:{self.nullspace_motion}" )
         
     def hardware_init(self):
         self.joint_names = [
@@ -160,6 +172,7 @@ class PositionCommander(Node):
         self.joint_callback_status = False
         self.gripper_callback_status = False
         self.traj_status_pub = self.create_publisher(Bool,"traj/status",10)
+        self.create_subscription(Bool,'/pause_play',self.pause_play,10)
         
         if self.use_fake_hardware:
             ##### software  
@@ -176,6 +189,9 @@ class PositionCommander(Node):
             self.gripper_status_sub_ = self.create_subscription(gripper_msgs.msg.TesolloStatus, "/svaya/ui/gripper/status",self.gripper_status_callback,10)
             self.get_logger().info(f"Initialized URS hardware.")
           
+    def pause_play(self, msg):
+        self.pause_play_f = msg.data
+          
     def js_callback(self, msg):
         if self.use_fake_hardware:
             name_to_position = dict(zip(msg.name, msg.position))
@@ -190,13 +206,34 @@ class PositionCommander(Node):
     def gripper_status_callback(self,msg):
         self.gripper_callback_status = True
 
-    def both_arm_cmd(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, controller_switch='3', nullspace_motion='fullbody'):
+    def get_planner_params(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody'):
+        if self.pose_pub_f:
+            pose_a, pose_d = self.planner_obj.get_pose(t=t_counter, theta=current_js, traj_time=traj_time, T_init_l=T_init_l, T_final_l=T_final_l,
+                                            T_init_r=T_init_r, T_final_r=T_final_r, traj_type=traj_type)
+            dpose = np.concatenate(([self.t_counter],pose_a, pose_d))
+            pose = Float64MultiArray()
+            pose.data = [dpose[i] for i in range(len(dpose))]
+            self.traj_pose_pub.publish(pose)
+        if self.pose_error_pub_f:
+            pose_el, pose_er = self.planner_obj.get_pose_error(t=t_counter, theta=current_js, traj_time=traj_time, T_init_l=T_init_l, T_final_l=T_final_l,
+                                            T_init_r=T_init_r, T_final_r=T_final_r, traj_type=traj_type)
+            dposee = np.concatenate(([self.t_counter],pose_el, pose_er))
+            posee = Float64MultiArray()
+            posee.data = [dposee[i] for i in range(len(dposee))]
+            self.traj_pose_error_pub.publish(posee)
+        if self.blending_params_pub_f:
+            beta_omega_lambda = self.planner_obj.get_mi_params(t=t_counter, traj_time=traj_time, theta=current_js,nullspace_motion=nullspace_motion)
+            bol = Float64MultiArray()
+            bol.data = [beta_omega_lambda.reshape(6,1).squeeze()[i] for i in range(len(beta_omega_lambda))]
+            self.blending_params_pub.publish(bol)
+    def both_arm_cmd(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody'):
         joints = self.planner_obj.get_joints(t=t_counter, traj_time=traj_time,
                                                     theta=[current_js[0], current_js[1], current_js[2], current_js[3],
                                                         current_js[4], current_js[5], current_js[6], current_js[7],
                                                         current_js[8], current_js[9], current_js[10], current_js[11],
                                                         current_js[12], current_js[13]], 
-                                                    T_init_l=T_init_l, T_final_l=T_final_l, T_init_r=T_init_r, T_final_r=T_final_r, controller_switch=controller_switch, nullspace_motion=nullspace_motion)
+                                                    T_init_l=T_init_l, T_final_l=T_final_l, T_init_r=T_init_r, T_final_r=T_final_r, 
+                                                    controller_switch=controller_switch, traj_type=traj_type, nullspace_motion=nullspace_motion)
         if self.use_fake_hardware:
             msg = Float64MultiArray()
             msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], 0.0, 0.0]
@@ -384,6 +421,10 @@ class PositionCommander(Node):
         if self.t_counter>=self.hold_t and self.hold_f:
             self.hold_arms(js_prev=self.prev_joints)
             return
+        if self.pause_play_f:
+            self.hold_arms(js_prev=self.prev_joints)
+            self.get_logger().info(f"pause_play_f:{self.pause_play_f}")
+            return
         
         #----------- TASKS PLANNING ----------
         if self.t_counter<=self.total_time:
@@ -478,8 +519,8 @@ class PositionCommander(Node):
             # ------ Gripper --------
             elif not self.grasp_for and not self.grasp_fol:
                 if self.gripper_callback_status or self.use_fake_hardware:
-                    langle = np.deg2rad(self.gripper_cl)
-                    rangle = np.deg2rad(self.gripper_cr)
+                    langle = [0]*12
+                    rangle = [0]*12
                     force = [1]*12
                     velocity = [np.pi]*12
                     self.both_gripper_go(langle, rangle, force=force, speed=velocity)

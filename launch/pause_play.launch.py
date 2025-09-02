@@ -5,15 +5,15 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('pause_unpause', default_value='true'),
+        DeclareLaunchArgument('pause', default_value='true'),
 
         Node(
             package='dual_arm_control_py',
-            executable='e_pause_unpause',
-            name='pause_unpause',
+            executable='e_pause_play',
+            name='pause_play',
             output='screen',
             parameters=[{
-                'pause_unpause': LaunchConfiguration('pause_unpause')
+                'pause': LaunchConfiguration('pause')
             }]
         )
     ])

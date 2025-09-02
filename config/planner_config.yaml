@@ -5,9 +5,10 @@ position_commander:
     ref_frame: "body" 
     nullspace_motion: "fullbody"
     controller_switch: '3'
-    use_fake_hardware: true
-    data_save_path: "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data/"
-    pose_pub_f: true
+    use_fake_hardware: false
+    data_save_path: "/home/svaya/Desktop/rde_darm_testing/src/dual_arm_control_py/data/"
+    pose_pub_f: false
+    pose_error_pub_f: false
     desired_js_pub_f: false
-    blending_params_pub_f: true
+    blending_params_pub_f: false 
 

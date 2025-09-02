@@ -45,7 +45,7 @@ class PositionCommander(Node):
                                  [0, 0, 0, 1]])
         self.T_pre_grasp_r = np.array([[0, 0, 1, 0.5], 
                                  [0, -1, 0, -0.32], 
-                                 [1, 0, 0, -l3-0.1], 
+                                 [1, 0, 0, -l3-0.05], 
                                  [0, 0, 0, 1]])
         
         self.T_1l = np.array([[0, 0.9962 ,-0.0872, 0.4], 
@@ -109,6 +109,7 @@ class PositionCommander(Node):
         self.declare_parameter('use_fake_hardware', True)
         self.declare_parameter('data_save_path', "/home/cstar/Documents/dual_arm_ws/src/dual_arm_control_py/data")
         self.declare_parameter('pose_pub_f', False)
+        self.declare_parameter('pose_error_pub_f', False)
         self.declare_parameter('desired_js_pub_f', False)
         self.declare_parameter('blending_params_pub_f', False)
         
@@ -121,6 +122,7 @@ class PositionCommander(Node):
         self.use_fake_hardware = self.get_parameter('use_fake_hardware').get_parameter_value().bool_value
         self.data_save_path = self.get_parameter('data_save_path').get_parameter_value().string_value
         self.pose_pub_f = self.get_parameter('pose_pub_f').get_parameter_value().bool_value
+        self.pose_error_pub_f = self.get_parameter('pose_error_pub_f').get_parameter_value().bool_value
         self.desired_js_pub_f = self.get_parameter('desired_js_pub_f').get_parameter_value().bool_value
         self.blending_params_pub_f = self.get_parameter('blending_params_pub_f').get_parameter_value().bool_value
         
@@ -131,6 +133,8 @@ class PositionCommander(Node):
                 self.desired_js_pub = self.create_publisher(Float64MultiArray,"desired/joint_states",10)
         if self.pose_pub_f:
                 self.traj_pose_pub = self.create_publisher(Float64MultiArray,"traj/pose",10)
+        if self.pose_error_pub_f:
+                self.traj_pose_error_pub = self.create_publisher(Float64MultiArray,"traj/pose_error",10)
         if self.blending_params_pub_f:
                 self.blending_params_pub = self.create_publisher(Float64MultiArray,"blending/params/beta_omega_alpha",10)
     
@@ -210,6 +214,13 @@ class PositionCommander(Node):
             pose = Float64MultiArray()
             pose.data = [dpose[i] for i in range(len(dpose))]
             self.traj_pose_pub.publish(pose)
+        if self.pose_error_pub_f:
+            pose_el, pose_er = self.planner_obj.get_pose_error(t=t_counter, theta=current_js, traj_time=traj_time, T_init_l=T_init_l, T_final_l=T_final_l,
+                                            T_init_r=T_init_r, T_final_r=T_final_r, traj_type=traj_type)
+            dposee = np.concatenate(([self.t_counter],pose_el, pose_er))
+            posee = Float64MultiArray()
+            posee.data = [dposee[i] for i in range(len(dposee))]
+            self.traj_pose_error_pub.publish(posee)
         if self.blending_params_pub_f:
             beta_omega_lambda = self.planner_obj.get_mi_params(t=t_counter, traj_time=traj_time, theta=current_js,nullspace_motion=nullspace_motion)
             bol = Float64MultiArray()

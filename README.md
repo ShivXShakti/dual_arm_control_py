@@ -1,4 +1,20 @@
 # dual_arm_control_py
+##  Elbow Null motion example 
+```bash
+ros2 launch dual_arm_control_py null_motion.launch.py
+```
+## Assembly operation example 
+```bash
+ros2 launch dual_arm_control_py assembly.launch.py
+```
+## Pick and place operation example 
+```bash
+ros2 launch dual_arm_control_py pick_place.launch.py
+```
+## Pause and play current operation example 
+```bash
+ros2 launch dual_arm_control_py pause_play.launch.py pause:=False
+```
 ## Trajectory Planner
 - `traj_type`:  
   `"screw"`  
