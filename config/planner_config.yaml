@@ -10,5 +10,5 @@ position_commander:
     pose_pub_f: false
     pose_error_pub_f: false
     desired_js_pub_f: false
-    blending_params_pub_f: false 
-
+    blending_params_pub_f: true 
+    torque_d_pub_f: true

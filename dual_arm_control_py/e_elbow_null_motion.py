@@ -9,6 +9,8 @@ from dual_arm_control_py.utilities import create_csv
 
 import gripper_msgs.msg
 import darm_msgs.msg
+from fts_msgs.msg import FtsData, FtsBias
+
 
 import numpy as np
 import time
@@ -23,12 +25,12 @@ class PositionCommander(Node):
 
     def modify_accordingly(self):
         l1,l2,l3,l4,l5 = self.dh_l
-        self.t1=20
+        self.t1=10
         self.null_t = 14
-        self.t2=20
+        self.t2=10
         self.t3=20
-        self.t_offset = 10
-        self.return_t=20   
+        self.t_offset = 5
+        self.return_t=10   
         self.grasp_t = 2     
 
         self.tc1 = self.t1
@@ -99,6 +101,7 @@ class PositionCommander(Node):
         self.gripper_cr = [-3.1, 2.7, 103, 40.3,
                            -4.2, 14.8, 105.1, 40.3,
                            -1.4, -7.0, 104.3, 42.5]
+        self.get_logger().info(f"Inintialized params: total time:{self.total_time}")
         
     def do_not_modify(self):
         self.declare_parameter('sampling_frequency', 100.0)
@@ -112,6 +115,7 @@ class PositionCommander(Node):
         self.declare_parameter('pose_error_pub_f', False)
         self.declare_parameter('desired_js_pub_f', False)
         self.declare_parameter('blending_params_pub_f', False)
+        self.declare_parameter('torque_d_pub_f', False)
         
         
         self.sampling_frequency = self.get_parameter('sampling_frequency').get_parameter_value().double_value
@@ -125,6 +129,7 @@ class PositionCommander(Node):
         self.pose_error_pub_f = self.get_parameter('pose_error_pub_f').get_parameter_value().bool_value
         self.desired_js_pub_f = self.get_parameter('desired_js_pub_f').get_parameter_value().bool_value
         self.blending_params_pub_f = self.get_parameter('blending_params_pub_f').get_parameter_value().bool_value
+        self.torque_d_pub_f = self.get_parameter('torque_d_pub_f').get_parameter_value().bool_value
         
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
@@ -137,6 +142,10 @@ class PositionCommander(Node):
                 self.traj_pose_error_pub = self.create_publisher(Float64MultiArray,"traj/pose_error",10)
         if self.blending_params_pub_f:
                 self.blending_params_pub = self.create_publisher(Float64MultiArray,"blending/params/beta_omega_alpha",10)
+        if self.torque_d_pub_f:
+                self.torque_d_pub = self.create_publisher(Float64MultiArray,"torque/desired",10)
+                self.torque_a_pub = self.create_publisher(Float64MultiArray,"torque/actual",10)
+                self.create_subscription(FtsData, "/svaya/fts/status",self.fts_callback,10)
     
         self.dh_l = self.planner_obj.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -151,6 +160,7 @@ class PositionCommander(Node):
         self.grasp_fcr = False
         self.grasp_for = False
         self.pause_play_f = False
+        self.once_f = False
         
         self.T_init_l = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, l1+l2+l3+l4+l5], 
@@ -187,11 +197,19 @@ class PositionCommander(Node):
             self.sub = self.create_subscription(darm_msgs.msg.UiStatus, "svaya/ui/status",self.js_callback,10)
             self.gripper_cmd_pub_ = self.create_publisher(gripper_msgs.msg.TesolloCommand,"/svaya/ui/gripper/command",10)
             self.gripper_status_sub_ = self.create_subscription(gripper_msgs.msg.TesolloStatus, "/svaya/ui/gripper/status",self.gripper_status_callback,10)
+            self.fts_bias_pub = self.create_publisher(FtsBias,"/svaya/fts/bias",10)
             self.get_logger().info(f"Initialized URS hardware.")
           
     def pause_play(self, msg):
         self.pause_play_f = msg.data
           
+    def fts_callback(self, msg):
+        ft_l = np.array([msg.data[0]])[0]
+        ft_r = np.array([msg.data[1]])[0]
+        self.fts_status = np.array([ft_l.fx, ft_l.fy, ft_l.fz, ft_l.tx, ft_l.ty, ft_l.tz, ft_r.fx, ft_r.fy, ft_r.fz, ft_r.tx, ft_r.ty, ft_r.tz])
+        #print(f"fts data: {self.fts_status}")
+        #self.get_logger().info(f"data: {self.fts_status}")
+    
     def js_callback(self, msg):
         if self.use_fake_hardware:
             name_to_position = dict(zip(msg.name, msg.position))
@@ -200,6 +218,7 @@ class PositionCommander(Node):
         else:
             status = darm_msgs.msg.UiStatus()
             status = msg
+            self.ui_status = msg
             self.joint_state_actual = np.concatenate((status.left_arm.position, status.right_arm.position))
             self.joint_callback_status  = True
 
@@ -222,11 +241,35 @@ class PositionCommander(Node):
             posee.data = [dposee[i] for i in range(len(dposee))]
             self.traj_pose_error_pub.publish(posee)
         if self.blending_params_pub_f:
-            beta_omega_lambda = self.planner_obj.get_mi_params(t=t_counter, traj_time=traj_time, theta=current_js,nullspace_motion=nullspace_motion)
+            beta_omega_lambda, jl, jr = self.planner_obj.get_mi_params(t=t_counter, traj_time=traj_time, theta=current_js,nullspace_motion=nullspace_motion)
             bol = Float64MultiArray()
             bol.data = [beta_omega_lambda.reshape(6,1).squeeze()[i] for i in range(len(beta_omega_lambda))]
             self.blending_params_pub.publish(bol)
-    def both_arm_cmd(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody'):
+            if self.torque_d_pub_f:
+                #print(f"ADJJ:{np.hstack((jl, jr))}, self.fts_status:{self.fts_status}")
+                tdmsg = Float64MultiArray()
+                tdl = jl@self.fts_status[0:6]
+                tdr = jr@self.fts_status[6:12]
+                td = np.hstack((tdl, tdr))
+                #print(f"td:{td}, self.fts_status:{self.fts_status}")
+                #self.get_logger().info(f"td: {td}")
+                tdmsg.data = [td[i] for i in range(len(td))]
+                self.torque_d_pub.publish(tdmsg)
+    def fts_bias(self):
+        if not self.once_f:
+            fb = FtsBias()
+            fb.fts_bias_command = [True, True]
+            self.fts_bias_pub.publish(fb)
+            #time.sleep(1)
+            fb = FtsBias()
+            fb.fts_bias_command = [False, False]
+            self.fts_bias_pub.publish(fb)
+            self.once_f = True
+            self.get_logger().info(f"FTS Biasing done.")
+    
+    def both_arm_cmd(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody', fts_bias_f = False):
+        if fts_bias_f:
+            self.fts_bias()
         joints = self.planner_obj.get_joints(t=t_counter, traj_time=traj_time,
                                                     theta=[current_js[0], current_js[1], current_js[2], current_js[3],
                                                         current_js[4], current_js[5], current_js[6], current_js[7],
@@ -251,7 +294,6 @@ class PositionCommander(Node):
                 uicmd_msg.developer_command.command.append(dmsg)
             self.pub.publish(uicmd_msg)
         return joints
-
     
     def hold_arms(self, js_prev):
         if self.use_fake_hardware:
@@ -449,6 +491,9 @@ class PositionCommander(Node):
                 joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_pre_grasp_l,
                                     T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r)
                 self.prev_joints = joints
+                self.get_planner_params(t_counter=self.t_counter, current_js=angle, traj_time=self.t1, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
+                                        T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r)
+            
             
             #------ Pose-------
             elif self.t_counter <= self.tc2:
@@ -457,8 +502,10 @@ class PositionCommander(Node):
                 elif self.t_counter >= self.tc2-1/self.sampling_frequency:
                     self.get_logger().info(f"Reached grasp pose ...")
                 joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc1, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_pre_grasp_l, T_final_l=self.T_1l,
-                                    T_init_r=self.T_pre_grasp_r, T_final_r=self.T_1r)
+                                    T_init_r=self.T_pre_grasp_r, T_final_r=self.T_1r, fts_bias_f=True)
                 self.prev_joints = joints
+                self.get_planner_params(t_counter=self.t_counter-self.tc1, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_pre_grasp_l, T_final_l=self.T_1l,
+                                    T_init_r=self.T_pre_grasp_r, T_final_r=self.T_1r)
 
             #-------Gripper------------
             elif not self.grasp_fcl and not self.grasp_fcr:
@@ -484,6 +531,8 @@ class PositionCommander(Node):
                 joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc2, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_1l, T_final_l=self.T_post_grasp_l,
                                     T_init_r=self.T_1r, T_final_r=self.T_post_grasp_r)
                 self.prev_joints = joints
+                self.get_planner_params(t_counter=self.t_counter-self.tc2, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_1l, T_final_l=self.T_post_grasp_l,
+                                    T_init_r=self.T_1r, T_final_r=self.T_post_grasp_r)
 
             #---------Null motion ---------
             elif self.t_counter <= self.tn:
@@ -492,6 +541,8 @@ class PositionCommander(Node):
                 elif self.t_counter >= self.tn-1/self.sampling_frequency:
                     self.get_logger().info(f"Null motion ended ...")
                 joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc3, current_js=angle, traj_time=self.null_t,  T_init_l=self.T_post_grasp_l, T_final_l=self.T_post_grasp_l,
+                                    T_init_r=self.T_post_grasp_r, T_final_r=self.T_post_grasp_r, nullspace_motion='nullbody')
+                self.get_planner_params(t_counter=self.t_counter-self.tc3, current_js=angle, traj_time=self.null_t,  T_init_l=self.T_post_grasp_l, T_final_l=self.T_post_grasp_l,
                                     T_init_r=self.T_post_grasp_r, T_final_r=self.T_post_grasp_r, nullspace_motion='nullbody')
                 self.prev_joints = joints
 
@@ -504,6 +555,8 @@ class PositionCommander(Node):
                     self.get_logger().info(f"Reached ...")
                 joints = self.both_arm_cmd(t_counter=self.t_counter-self.tn, current_js=angle, traj_time=self.t2,  T_init_l=self.T_post_grasp_l, T_final_l=self.T_pre_place_l,
                                     T_init_r=self.T_post_grasp_r, T_final_r=self.T_pre_place_r)
+                self.get_planner_params(t_counter=self.t_counter-self.tn, current_js=angle, traj_time=self.t2,  T_init_l=self.T_post_grasp_l, T_final_l=self.T_pre_place_l,
+                                    T_init_r=self.T_post_grasp_r, T_final_r=self.T_pre_place_r)
                 self.prev_joints = joints
             
             #------ Pose ----
@@ -513,6 +566,8 @@ class PositionCommander(Node):
                 elif self.t_counter >= self.tc5-1/self.sampling_frequency:
                     self.get_logger().info(f"Reached ...")
                 joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc4, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_pre_place_l, T_final_l=self.T_2l,
+                                    T_init_r=self.T_pre_place_r, T_final_r=self.T_2r)
+                self.get_planner_params(t_counter=self.t_counter-self.tc4, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_pre_place_l, T_final_l=self.T_2l,
                                     T_init_r=self.T_pre_place_r, T_final_r=self.T_2r)
                 self.prev_joints = joints
 
@@ -539,6 +594,8 @@ class PositionCommander(Node):
                     self.get_logger().info(f"Reached ...")
                 joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc5, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_2l, T_final_l=self.T_post_place_l,
                                     T_init_r=self.T_2r, T_final_r=self.T_post_place_r)
+                self.get_planner_params(t_counter=self.t_counter-self.tc5, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_2l, T_final_l=self.T_post_place_l,
+                                    T_init_r=self.T_2r, T_final_r=self.T_post_place_r)
                 self.prev_joints = joints
             
             ############# Task 3 : return #############
@@ -548,6 +605,8 @@ class PositionCommander(Node):
                 elif self.t_counter >= self.tc7-1/self.sampling_frequency:
                     self.get_logger().info(f"Reached Initial pose...")
                 joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc6, current_js=angle, traj_time=self.return_t, T_init_l=self.T_post_place_l, T_final_l=self.T_init_l,
+                                    T_init_r=self.T_post_place_r, T_final_r=self.T_init_r)
+                self.get_planner_params(t_counter=self.t_counter-self.tc6, current_js=angle, traj_time=self.return_t, T_init_l=self.T_post_place_l, T_final_l=self.T_init_l,
                                     T_init_r=self.T_post_place_r, T_final_r=self.T_init_r)
                 self.prev_joints = joints
             else:

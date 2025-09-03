@@ -23,11 +23,11 @@ class PositionCommander(Node):
 
     def modify_accordingly(self):
         l1,l2,l3,l4,l5 = self.dh_l
-        self.t1=20
-        self.t2=20
-        self.t3=20
+        self.t1=10
+        self.t2=10
+        self.t3=10
         self.t_offset = 10
-        self.return_t=20   
+        self.return_t=10   
         self.grasp_t = 2     
 
         self.tc1 = self.t1

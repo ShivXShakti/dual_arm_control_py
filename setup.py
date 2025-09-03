@@ -29,7 +29,9 @@ setup(
             'e_assembly_null_motion = dual_arm_control_py.e_assembly_null_motion:main', 
             'e_egg = dual_arm_control_py.e_egg:main', 
             'e_ellipse_motion = dual_arm_control_py.e_ellipse_motion:main', 
-            'e_pause_unpause = dual_arm_control_py.e_pause_unpause:main', 
+            'e_pause_unpause = dual_arm_control_py.e_pause_unpause:main',
+
+            'e_fts = dual_arm_control_py.fts:main', 
 
             'dh_fpc = dual_arm_control_py.dh_fpc:main',
             'screw_fpc = dual_arm_control_py.screw_fpc:main',

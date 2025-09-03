@@ -6,7 +6,6 @@ from scipy.spatial.transform import Rotation as R
 #from python_pkg.jacobian import compute_jacobian
 import logging
 logging.basicConfig(level=logging.WARNING)
-import pandas as pd
 from functools import reduce
 import operator
 
@@ -27,8 +26,8 @@ class TrajectoryGenerator():
         self.mean_joints_limit = (self.max_joints_limit + self.min_joints_limit)/2
         self.max_min_dif_sq = (self.max_joints_limit-self.min_joints_limit)**2
         self.lavda_max = 0.01 
-        self.alpha = 1
-        self.k=10
+        self.alpha = 3
+        self.k=3
         self.omega_=0.025
         self.omega_l_prev = 0.0
         self.omega_r_prev = 0.0
@@ -51,12 +50,12 @@ class TrajectoryGenerator():
                             [0,0,0,0,1.777,0],
                             [0,0,0,0,0,1.777]])
         
-        """self.k_ = np.array([[0.002,0,0,0,0,0],
-                            [0,0.0044,0,0,0,0],
-                            [0,0,0.0178,0,0,0],
-                            [0,0,0,1.777,0,0],
-                            [0,0,0,0,1.777,0],
-                            [0,0,0,0,0,1.777]])"""
+        """self.k_ = 2*np.array([[3,0,0,0,0,0],
+                            [0,3,0,0,0,0],
+                            [0,0,3,0,0,0],
+                            [0,0,0,6,0,0],
+                            [0,0,0,0,6,0],
+                            [0,0,0,0,0,6]])"""
        
         self.kc = np.array([[0.002,0,0,0,0,0],
                             [0,0.004,0,0,0,0],
@@ -1063,7 +1062,7 @@ class TrajectoryGenerator():
                 raise ValueError(f"Unknown controller type: {controller_switch}")
             
     def manipulability_index(self, J):
-        _, s, _ = np.linalg.svd(J@J.T)
+        _, s, _ = np.linalg.svd(J)
         omega = reduce(operator.mul, s, 1)
         return omega
     
@@ -1080,15 +1079,15 @@ class TrajectoryGenerator():
         l1,l2,l3,l4,l5 = self.dh_l
         beta = np.zeros((2,1))
         q_dot_mi = np.zeros((14,1))
-        omega = np.zeros((2,1))
+        
+        omega_l = self.manipulability_index(J=Jl_)
+        omega_r = self.manipulability_index(J=Jr_)
+        omega = np.concatenate(([omega_l], [omega_r]))
         if f == 'fullbody':
             q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
         elif f == 'blending':
 
             q_dot_constraints = (self.mean_joints_limit.reshape(14,1)-np.array(theta).reshape(14,1))/self.max_min_dif_sq.reshape(14,1)
-
-            omega_l = self.manipulability_index(J=Jl_)
-            omega_r = self.manipulability_index(J=Jr_)
             #print(f"===============================================theta:{theta}, self.joint_states_prev:{self.joint_states_prev},np.subtract(theta-self.joint_states_prev):{np.subtract(np.array(theta),np.array(self.joint_states_prev))}")
             thetad = np.round(np.subtract(np.array(theta),np.array(self.joint_states_prev)), decimals=5)
             #print(f"thetad:{thetad}")
@@ -1099,12 +1098,12 @@ class TrajectoryGenerator():
                 q_dot_lmi = (omega_l - self.omega_l_prev)/thetad[0:7].reshape(7,1)
                 q_dot_rmi = (omega_r - self.omega_r_prev)/thetad[7:14].reshape(7,1)
             
-            q_dot_mi = np.vstack((q_dot_lmi, q_dot_rmi))
+            q_dot_mi = 0.1*np.vstack((q_dot_lmi, q_dot_rmi))
 
             beta_l = 1.0/(1+np.e**(self.k*(omega_l-self.omega_)))
             beta_r = 1.0/(1+np.e**(self.k*(omega_r-self.omega_)))
             beta = np.vstack((beta_l, beta_r))
-            omega = np.concatenate(([omega_l], [omega_r]))
+            
             self.omega_l_prev = omega_l
             self.omega_r_prev = omega_r
         else:
@@ -1264,14 +1263,34 @@ class TrajectoryGenerator():
         pose_dr = np.concatenate((self.rot2eul(T_instant_r[:3,:3]), T_instant_r[:3,3]))
         return np.concatenate((pose_al, pose_ar)), np.concatenate((pose_dl, pose_dr))
     
+    def get_pose_error(self, t, theta, traj_time, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw"):
+        T_actual_l, T_actual_r = self.fk(theta=theta)
+        _, T_instant_l, _, _, T_instant_r, _ = self.cart_traj(t, traj_time, T_init_l, T_final_l, T_init_r, T_final_r, traj_type=traj_type)
+        eul_el = self.so3ToVec(T_actual_l[:3,:3].T@T_instant_l[:3,:3])
+        eul_er = self.so3ToVec(T_actual_r[:3,:3].T@T_instant_r[:3,:3])
+
+        position_error_l = T_actual_l[:3, -1]-T_instant_l[:3,-1]
+        position_error_r = T_actual_r[:3, -1]-T_instant_r[:3,-1]
+        return np.concatenate((eul_el, position_error_l)), np.concatenate((eul_er, position_error_r))
+    
     def get_mi_params(self, t, traj_time, theta,nullspace_motion='blending'):
         Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta[0:14], nullspace_motion=nullspace_motion)
         _, _, beta, omega = self.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_=Jl, Jr_=Jr, theta=theta, f=nullspace_motion)
         lamb = np.concatenate(([self.lambda_(J=Jl, lavda_max=self.lavda_max, alpha=self.alpha, blending=nullspace_motion)], [self.lambda_(J=Jr, lavda_max=self.lavda_max, alpha=self.alpha, blending=nullspace_motion)]))
-        return np.vstack((beta, omega.reshape(2,1), lamb.reshape(2,1)))
+        tbfr = np.array([[0,1,0,0],
+                                 [-1,0,0,0],
+                                 [0,0,1,0],
+                                 [0,0,0,1]
+                                 ])
+        tbfl = np.array([[0,-1,0,0],
+                            [-1,0,0,0],
+                            [0,0,-1,0],
+                            [0,0,0,1]
+                            ])
+        AJJL = Jl.T@self.Adjoint(tbfl) 
+        AJJR = Jr.T@self.Adjoint(tbfr) 
+        return np.vstack((beta, omega.reshape(2,1), lamb.reshape(2,1))), AJJL, AJJR
   
-
-    
 if __name__== "__main__":
     sampling_frequency = 100.0
     traj_type = "screw"

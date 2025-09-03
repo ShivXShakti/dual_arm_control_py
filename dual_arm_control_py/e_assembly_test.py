@@ -23,24 +23,25 @@ class PositionCommander(Node):
 
     def modify_accordingly(self):
         l1,l2,l3,l4,l5 = self.dh_l
-        self.t1=10
-        self.t2=10
-        self.t3=10
-        self.t_offset = 5
-        self.return_t=10   
+        self.t1=20
+        self.t2=20
+        self.t3=20
+        self.t_offset = 10
+        self.return_t=20   
         self.grasp_t = 2     
 
         self.tc1 = self.t1
         self.tc2 = self.tc1+self.t_offset
         self.tc3 = self.tc2+self.t_offset
-        self.tc4 = self.tc3+self.t2
+        self.tc4pre = self.tc3 + self.t_offset
+        self.tc4 = self.tc4pre+self.t2
         self.tc5 = self.tc4+self.t_offset
         self.tc6 = self.tc5+self.t_offset
         self.tc7 = self.tc6+self.return_t
         self.total_time= self.tc7
 
         self.hold_f = False
-        self.hold_t = self.tc7
+        self.hold_t = self.tc4pre
 
         
         self.T_pre_grasp_l = np.array([[0, 0.7071, -0.7071, 0.4], 
@@ -58,14 +59,24 @@ class PositionCommander(Node):
                                  [0, 0, 0, 1]])
         self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
                                  [0, -0.7071, 0.7071, -l1-l2], 
-                                 [1, 0, 0, -l3-0.08], 
+                                 [1, 0, 0, -l3-0.12], 
                                  [0, 0, 0, 1]])
         
         self.T_post_grasp_l = np.array([[0, 0.7071, -0.7071, 0.5], 
                                  [0, 0.7071, 0.7071, l1+l2], 
-                                 [1, 0, 0, -l3], 
+                                 [1, 0, 0, -l3-0.06], 
                                  [0, 0, 0, 1]])
         self.T_post_grasp_r = np.array([[0, 0.7071, 0.7071, 0.5], 
+                                 [0, -0.7071, 0.7071, -l1-l2], 
+                                 [1, 0, 0, -l3-0.11], 
+                                 [0, 0, 0, 1]])
+        
+
+        self.T_prepre_place_l = np.array([[0, 0.7071, -0.7071, 0.5], 
+                                 [0, 0.7071, 0.7071, l1+l2], 
+                                 [1, 0, 0, -l3], 
+                                 [0, 0, 0, 1]])
+        self.T_prepre_place_r = np.array([[0, 0.7071, 0.7071, 0.5], 
                                  [0, -0.7071, 0.7071, -l1-l2], 
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
@@ -81,22 +92,22 @@ class PositionCommander(Node):
         
         self.T_2l = np.array([[0, 0, -1, l4+l5], 
                                  [1, 0, 0, 0.18], 
-                                 [0, -1, 0, -l3-0.02], 
+                                 [0, -1, 0, -l3], 
                                  [0, 0, 0, 1]])
         self.T_2r = np.array([[0, 0, 1, l4+l5], 
                                  [1, 0, 0, -0.18], 
-                                 [0, 1, 0, -l3-0.02], 
+                                 [0, 1, 0, -l3], 
                                  [0, 0, 0, 1]])
         
         self.T_post_place_l = self.T_pre_place_l
         self.T_post_place_r = self.T_pre_place_r
 
-        self.gripper_cl = [-3.1, 2.7, 103, 40.3,
-                           -4.2, 14.8, 105.1, 40.3,
-                           -1.4, -7.0, 104.3, 42.5]
-        self.gripper_cr = [-3.1, 2.7, 103, 40.3,
-                           -4.2, 14.8, 105.1, 40.3,
-                           -1.4, -7.0, 104.3, 42.5]
+        self.gripper_cl = [-1.8, 2.2, 141.13, 55.7,
+                           -6, 21.1, 140.1, 56,
+                           -2, -8.40, 141.6, 59.0]
+        self.gripper_cr = [-1, 3.6+5, 109+5, 44.7+5,
+                           -1, 13.2+5, 100.8+5, 43.8+5,
+                           -1.1, -9.0+5, 102.3+5, 47.1+5]
         
     def do_not_modify(self):
         self.declare_parameter('sampling_frequency', 100.0)
@@ -137,6 +148,9 @@ class PositionCommander(Node):
         self.grasp_fol = False
         self.grasp_fcr = False
         self.grasp_for = False
+
+        self.grasp_fcl1 = False
+        self.grasp_fcr1 = False
         
         self.T_init_l = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, l1+l2+l3+l4+l5], 
@@ -232,6 +246,7 @@ class PositionCommander(Node):
                 dmsg.velocity = 0.0
                 uicmd_msg.developer_command.command.append(dmsg)
             self.pub.publish(uicmd_msg)
+            self.get_logger().info(f"Holding at {self.hold_t}")
     
     def left_gripper_go(self,gripper_motor_angle,force = np.zeros((12,)),speed = np.zeros((12,)), grasp_t=2.0):
         if len(gripper_motor_angle) != 12:
@@ -467,20 +482,69 @@ class PositionCommander(Node):
                     pose.data = [dpose[i] for i in range(len(dpose))]
                     self.traj_pose_pub.publish(pose)
             
-            ############## TASK 2 ######################
-            #------ Pre pose ----
-            elif self.t_counter <= self.tc4:
+            #-------Gripper------------
+            elif not self.grasp_for and not self.grasp_fol:
+                if self.gripper_callback_status or self.use_fake_hardware:
+                    langle = np.deg2rad(self.gripper_cl)-np.deg2rad(1.0)
+                    rangle = np.deg2rad(self.gripper_cr)
+                    #langle = [0.0]*12
+                    #rangle = [0.0]*12
+                    force = [1]*12
+                    velocity = [np.pi]*12
+                    self.both_gripper_go(langle, rangle, force=force, speed=velocity, grasp_t=0.0)
+                    self.grasp_fol = True
+                    self.grasp_for = True
+                    self.get_logger().info(f"---------Gripper opened.-------")
+                else:
+                    self.get_logger().info(f"Did not receive joint states of gripper... trying again!")
+                    return
+            
+            #-------Gripper------------
+            elif not self.grasp_fcl1 and not self.grasp_fcr1:
+                if self.gripper_callback_status or self.use_fake_hardware:
+                    langle = np.deg2rad(self.gripper_cl)
+                    rangle = np.deg2rad(self.gripper_cr)
+                    force = [1]*12
+                    velocity = [np.pi]*12
+                    self.both_gripper_go(langle, rangle, force=force, speed=velocity, grasp_t=self.grasp_t)
+                    self.grasp_fcl1 = True
+                    self.grasp_fcr1 = True
+                    self.get_logger().info(f"---------Gripper closed.-------")
+                else:
+                    self.get_logger().info(f"Did not receive joint states of gripper... trying again!")
+                    return
+            
+            elif self.t_counter <= self.tc4pre:
                 if self.t_counter<=self.tc3+1/self.sampling_frequency:
-                    self.get_logger().info(f"Reaching pre pose => task2 ...")
-                elif self.t_counter >= self.tc4-1/self.sampling_frequency:
+                    self.get_logger().info(f"Reaching prepre pose => pre task2 ...")
+                elif self.t_counter >= self.tc4pre-1/self.sampling_frequency:
                     self.get_logger().info(f"Reached ...")
-                joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc3, current_js=angle, traj_time=self.t2,  T_init_l=self.T_post_grasp_l, T_final_l=self.T_pre_place_l,
-                                      T_init_r=self.T_post_grasp_r, T_final_r=self.T_pre_place_r, controller_switch=self.controller_switch)
+                joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc3, current_js=angle, traj_time=self.t_offset,  T_init_l=self.T_post_grasp_l, T_final_l=self.T_prepre_place_l,
+                                      T_init_r=self.T_post_grasp_r, T_final_r=self.T_prepre_place_r, controller_switch=self.controller_switch)
                 self.prev_joints = joints
 
                 if self.pose_pub_f:
-                    pose_a, pose_d = self.planner_obj.get_pose(t=self.t_counter-self.tc3, theta=angle, traj_time=self.t2, T_init_l=self.T_post_grasp_l, T_final_l=self.T_pre_place_l,
-                                                   T_init_r=self.T_post_grasp_r, T_final_r=self.T_pre_place_r)
+                    pose_a, pose_d = self.planner_obj.get_pose(t=self.t_counter-self.tc3, theta=angle, traj_time=self.t_offset, T_init_l=self.T_post_grasp_l, T_final_l=self.T_prepre_place_l,
+                                                   T_init_r=self.T_post_grasp_r, T_final_r=self.T_prepre_place_r)
+                    dpose = np.concatenate(([self.t_counter], pose_a, pose_d))
+                    pose = Float64MultiArray()
+                    pose.data = [dpose[i] for i in range(len(dpose))]
+                    self.traj_pose_pub.publish(pose)
+            
+            ############## TASK 2 ######################
+            #------ Pre pose ----
+            elif self.t_counter <= self.tc4:
+                if self.t_counter<=self.tc4pre+1/self.sampling_frequency:
+                    self.get_logger().info(f"Reaching pre pose => task2 ...")
+                elif self.t_counter >= self.tc4-1/self.sampling_frequency:
+                    self.get_logger().info(f"Reached ...")
+                joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc4pre, current_js=angle, traj_time=self.t2,  T_init_l=self.T_prepre_place_l, T_final_l=self.T_pre_place_l,
+                                      T_init_r=self.T_prepre_place_r, T_final_r=self.T_pre_place_r, controller_switch=self.controller_switch)
+                self.prev_joints = joints
+
+                if self.pose_pub_f:
+                    pose_a, pose_d = self.planner_obj.get_pose(t=self.t_counter-self.tc3, theta=angle, traj_time=self.t2, T_init_l=self.T_prepre_place_l, T_final_l=self.T_pre_place_l,
+                                                   T_init_r=self.T_prepre_place_r, T_final_r=self.T_pre_place_r)
                     dpose = np.concatenate(([self.t_counter], pose_a, pose_d))
                     pose = Float64MultiArray()
                     pose.data = [dpose[i] for i in range(len(dpose))]
@@ -502,21 +566,6 @@ class PositionCommander(Node):
                     pose = Float64MultiArray()
                     pose.data = [dpose[i] for i in range(len(dpose))]
                     self.traj_pose_pub.publish(pose)
-            
-            # ------ Gripper --------
-            elif not self.grasp_for and not self.grasp_fol:
-                if self.gripper_callback_status or self.use_fake_hardware:
-                    langle = np.deg2rad(self.gripper_cl)
-                    rangle = np.deg2rad(self.gripper_cr)
-                    force = [1]*12
-                    velocity = [np.pi]*12
-                    self.both_gripper_go(langle, rangle, force=force, speed=velocity, grasp_t=self.grasp_t)
-                    self.grasp_fol = True
-                    self.grasp_for = True
-                    self.get_logger().info(f"---------Gripper opened.-------")
-                else:
-                    self.get_logger().info(f"Did not receive joint states of gripper... trying again!")
-                    return
             
             #------ Post pose ----
             elif self.t_counter <= self.tc6:
