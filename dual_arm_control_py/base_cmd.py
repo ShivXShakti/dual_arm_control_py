@@ -17,7 +17,7 @@ import time
 import csv
 
 class BaseCmd(): 
-    def __init__(self):
+    def __init__(self): 
         self.do_not_modify()
         self.hardware_init()
         self.modify_accordingly()
