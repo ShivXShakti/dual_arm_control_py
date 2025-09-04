@@ -12,3 +12,4 @@ position_commander:
     desired_js_pub_f: false
     blending_params_pub_f: true 
     torque_d_pub_f: true
+    torque_a_pub_f: true

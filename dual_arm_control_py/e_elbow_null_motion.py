@@ -116,6 +116,7 @@ class PositionCommander(Node):
         self.declare_parameter('desired_js_pub_f', False)
         self.declare_parameter('blending_params_pub_f', False)
         self.declare_parameter('torque_d_pub_f', False)
+        self.declare_parameter('torque_a_pub_f', False)
         
         
         self.sampling_frequency = self.get_parameter('sampling_frequency').get_parameter_value().double_value
@@ -130,6 +131,7 @@ class PositionCommander(Node):
         self.desired_js_pub_f = self.get_parameter('desired_js_pub_f').get_parameter_value().bool_value
         self.blending_params_pub_f = self.get_parameter('blending_params_pub_f').get_parameter_value().bool_value
         self.torque_d_pub_f = self.get_parameter('torque_d_pub_f').get_parameter_value().bool_value
+        self.torque_a_pub_f = self.get_parameter('torque_a_pub_f').get_parameter_value().bool_value
         
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
@@ -143,9 +145,10 @@ class PositionCommander(Node):
         if self.blending_params_pub_f:
                 self.blending_params_pub = self.create_publisher(Float64MultiArray,"blending/params/beta_omega_alpha",10)
         if self.torque_d_pub_f:
-                self.torque_d_pub = self.create_publisher(Float64MultiArray,"torque/desired",10)
-                self.torque_a_pub = self.create_publisher(Float64MultiArray,"torque/actual",10)
-                self.create_subscription(FtsData, "/svaya/fts/status",self.fts_callback,10)
+            self.torque_d_pub = self.create_publisher(Float64MultiArray,"torque/desired",10)
+            self.create_subscription(FtsData, "/svaya/fts/status",self.fts_callback,10)
+        if self.torque_a_pub_f:
+            self.torque_a_pub = self.create_publisher(Float64MultiArray,"torque/actual",10)
     
         self.dh_l = self.planner_obj.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -203,7 +206,7 @@ class PositionCommander(Node):
     def pause_play(self, msg):
         self.pause_play_f = msg.data
           
-    def fts_callback(self, msg):
+    def fts_callback(self, msg): 
         ft_l = np.array([msg.data[0]])[0]
         ft_r = np.array([msg.data[1]])[0]
         self.fts_status = np.array([ft_l.fx, ft_l.fy, ft_l.fz, ft_l.tx, ft_l.ty, ft_l.tz, ft_r.fx, ft_r.fy, ft_r.fz, ft_r.tx, ft_r.ty, ft_r.tz])
@@ -255,6 +258,10 @@ class PositionCommander(Node):
                 #self.get_logger().info(f"td: {td}")
                 tdmsg.data = [td[i] for i in range(len(td))]
                 self.torque_d_pub.publish(tdmsg)
+        if self.torque_a_pub_f and not self.use_fake_hardware:
+            tamsg = Float64MultiArray()
+            tamsg.data = self.fts_status #[self.fts_status[i] for i in range(len(self.fts_status))]
+            self.torque_a_pub.publish(tamsg)
     def fts_bias(self):
         if not self.once_f:
             fb = FtsBias()
