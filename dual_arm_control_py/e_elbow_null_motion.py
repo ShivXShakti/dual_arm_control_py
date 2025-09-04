@@ -146,7 +146,7 @@ class PositionCommander(Node):
                 self.blending_params_pub = self.create_publisher(Float64MultiArray,"blending/params/beta_omega_alpha",10)
         if self.torque_d_pub_f:
             self.torque_d_pub = self.create_publisher(Float64MultiArray,"torque/desired",10)
-            self.create_subscription(FtsData, "/svaya/fts/status",self.fts_callback,10)
+            
         if self.torque_a_pub_f:
             self.torque_a_pub = self.create_publisher(Float64MultiArray,"torque/actual",10)
     
@@ -201,6 +201,7 @@ class PositionCommander(Node):
             self.gripper_cmd_pub_ = self.create_publisher(gripper_msgs.msg.TesolloCommand,"/svaya/ui/gripper/command",10)
             self.gripper_status_sub_ = self.create_subscription(gripper_msgs.msg.TesolloStatus, "/svaya/ui/gripper/status",self.gripper_status_callback,10)
             self.fts_bias_pub = self.create_publisher(FtsBias,"/svaya/fts/bias",10)
+            self.create_subscription(FtsData, "/svaya/fts/status",self.fts_callback,10)
             self.get_logger().info(f"Initialized URS hardware.")
           
     def pause_play(self, msg):
@@ -260,16 +261,21 @@ class PositionCommander(Node):
                 self.torque_d_pub.publish(tdmsg)
         if self.torque_a_pub_f and not self.use_fake_hardware:
             tamsg = Float64MultiArray()
-            tamsg.data = self.fts_status #[self.fts_status[i] for i in range(len(self.fts_status))]
+            dtorque = np.concatenate((self.ui_status.left_arm.torque, self.ui_status.right_arm.torque))
+            tamsg.data = [dtorque[i] for i in range(len(dtorque))]
             self.torque_a_pub.publish(tamsg)
     def fts_bias(self):
         if not self.once_f:
             fb = FtsBias()
             fb.fts_bias_command = [True, True]
+            fb.fts_sampling_commad = [3, 3]
+            fb.fts_low_pass_filter_command = [8, 8]
             self.fts_bias_pub.publish(fb)
-            #time.sleep(1)
+            time.sleep(1)
             fb = FtsBias()
             fb.fts_bias_command = [False, False]
+            fb.fts_sampling_commad = [3, 3]
+            fb.fts_low_pass_filter_command = [8, 8]
             self.fts_bias_pub.publish(fb)
             self.once_f = True
             self.get_logger().info(f"FTS Biasing done.")
@@ -498,8 +504,8 @@ class PositionCommander(Node):
                 joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_pre_grasp_l,
                                     T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r)
                 self.prev_joints = joints
-                self.get_planner_params(t_counter=self.t_counter, current_js=angle, traj_time=self.t1, T_init_l=self.T_init_l, T_final_l=self.T_init_l,
-                                        T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r)
+                self.get_planner_params(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_pre_grasp_l,
+                                    T_init_r=self.T_init_r, T_final_r=self.T_pre_grasp_r)
             
             
             #------ Pose-------
