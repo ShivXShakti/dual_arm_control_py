@@ -1297,6 +1297,7 @@ if __name__== "__main__":
     ref_frame = "space"
     controller_switch = '3'
     planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, ref_frame=ref_frame, controller_switch=controller_switch)
+    print(f"left:{planner_obj.screwlist_l},'\n' right: {planner_obj.screwlist_r}")
  
     
     """l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
@@ -1308,12 +1309,12 @@ if __name__== "__main__":
                                 [-1, 0, 0, -l1-l2], 
                                 [0, 0, -1, -l3-l4-l5], 
                                 [0, 0, 0, 1]])"""
-    Jl = np.eye(6,7)
+    """Jl = np.eye(6,7)
     Jr = np.eye(6,7)
     t=0.1
     traj_time = 5.0
 
     #print(planner_obj.jacobian([0.0 for _ in range(14)]))
     ql, qmi, b = planner_obj.cal_q_dot_constraints(t=t, traj_time=traj_time, Jl_=Jl, Jr_=Jr, theta=[0.0 for _ in range(14)],f='blending')
-    print(f"ql:{ql}, qmi:{qmi}, b:{b}:, {b[0]}, {b[1]}")
+    #print(f"ql:{ql}, qmi:{qmi}, b:{b}:, {b[0]}, {b[1]}")"""
    
