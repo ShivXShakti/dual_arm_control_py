@@ -778,12 +778,9 @@ class TrajectoryGenerator():
             else:
                 twist_l = T_instant_dot_l@self.TransInv(T_instant_l)
                 twist_r = T_instant_dot_r@self.TransInv(T_instant_r)
-            if self.ref_frame == "dh":
-                posedot_l = self.se3ToVec(twist_l) + np.concatenate((np.array([0,0,0]), twist_l[:3,:3]@T_instant_l[:3,3]))
-                posedot_r = self.se3ToVec(twist_r) + np.concatenate((np.array([0,0,0]), twist_r[:3,:3]@T_instant_r[:3,3]))
-            else:
-                posedot_l = self.se3ToVec(twist_l)
-                posedot_r = self.se3ToVec(twist_r)
+            
+            posedot_l = self.se3ToVec(twist_l)
+            posedot_r = self.se3ToVec(twist_r)
 
             return None, T_instant_l, posedot_l, None, T_instant_r, posedot_r
     
