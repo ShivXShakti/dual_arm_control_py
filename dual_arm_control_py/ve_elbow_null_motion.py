@@ -10,6 +10,7 @@ from dual_arm_control_py.utilities import create_csv
 import gripper_msgs.msg
 import darm_msgs.msg
 from fts_msgs.msg import FtsData, FtsBias
+from dualarm_custom_msgs.msg import PoseEuler
 
 
 import numpy as np
@@ -56,14 +57,24 @@ class PositionCommander(Node):
                                  [1, 0, 0, -l3], 
                                  [0, 0, 0, 1]])
         
-        self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
-                                 [0, 0.7071, 0.7071, l1+l2], 
-                                 [1, 0, 0, -l3-0.18], 
-                                 [0, 0, 0, 1]])
-        self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
-                                 [0, -0.7071, 0.7071, -l1-l2], 
-                                 [1, 0, 0, -l3-0.19], 
-                                 [0, 0, 0, 1]])
+        if self.pose_from_vision:
+            self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
+                                    [0, 0.7071, 0.7071, l1+l2], 
+                                    [1, 0, 0, -l3-0.18], 
+                                    [0, 0, 0, 1]])
+            self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
+                                    [0, -0.7071, 0.7071, -l1-l2], 
+                                    [1, 0, 0, -l3-0.19], 
+                                    [0, 0, 0, 1]])
+        else:
+            self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
+                                    [0, 0.7071, 0.7071, l1+l2], 
+                                    [1, 0, 0, -l3-0.18], 
+                                    [0, 0, 0, 1]])
+            self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
+                                    [0, -0.7071, 0.7071, -l1-l2], 
+                                    [1, 0, 0, -l3-0.19], 
+                                    [0, 0, 0, 1]])
         
         self.T_post_grasp_l = np.array([[0, 0, -1, l4+l5], 
                                  [0, 1, 0, l1+l2], 
@@ -117,6 +128,7 @@ class PositionCommander(Node):
         self.declare_parameter('blending_params_pub_f', False)
         self.declare_parameter('torque_d_pub_f', False)
         self.declare_parameter('torque_a_pub_f', False)
+        self.declare_parameter('pose_from_vision', False)
         
         
         self.sampling_frequency = self.get_parameter('sampling_frequency').get_parameter_value().double_value
@@ -132,6 +144,7 @@ class PositionCommander(Node):
         self.blending_params_pub_f = self.get_parameter('blending_params_pub_f').get_parameter_value().bool_value
         self.torque_d_pub_f = self.get_parameter('torque_d_pub_f').get_parameter_value().bool_value
         self.torque_a_pub_f = self.get_parameter('torque_a_pub_f').get_parameter_value().bool_value
+        self.pose_from_vision = self.get_parameter('pose_from_vision').get_parameter_value().bool_value
         
         self.timer = self.create_timer(1/self.sampling_frequency, self.timer_callback)  # 100 Hz
         self.planner_obj = TrajectoryGenerator(sampling_frequency=self.sampling_frequency, ref_frame=self.ref_frame, controller_switch=self.controller_switch)
@@ -149,6 +162,8 @@ class PositionCommander(Node):
             
         if self.torque_a_pub_f:
             self.torque_a_pub = self.create_publisher(Float64MultiArray,"torque/actual",10)
+        if self.pose_from_vision:
+            self.create_subscription(PoseEuler, '/pose_euler', self.pose_euler_callback, 10)
     
         self.dh_l = self.planner_obj.dh_l
         l1,l2,l3,l4,l5 = self.dh_l
@@ -214,6 +229,24 @@ class PositionCommander(Node):
         #print(f"fts data: {self.fts_status}")
         #self.get_logger().info(f"data: {self.fts_status}")
     
+    def pose_euler_callback(self, msg):
+        for i, pose in enumerate(msg.poses):
+            self.get_logger().info(
+                f"Object {i+1} ({pose.name}): "
+                f"Position -> (x={pose.x:.2f}, y={pose.y:.2f}, z={pose.z:.2f}), "
+                f"Euler -> (α={pose.alpha:.2f}, β={pose.beta:.2f}, γ={pose.gamma:.2f})"
+            )
+            self.x, self.y, self.z = pose.x, pose.y, pose.z
+            if pose.
+            self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
+                                        [0, 0.7071, 0.7071, l1+l2], 
+                                        [1, 0, 0, -l3-0.18], 
+                                        [0, 0, 0, 1]])
+            self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
+                                    [0, -0.7071, 0.7071, -l1-l2], 
+                                    [1, 0, 0, -l3-0.19], 
+                                    [0, 0, 0, 1]])
+
     def js_callback(self, msg):
         if self.use_fake_hardware:
             name_to_position = dict(zip(msg.name, msg.position))
