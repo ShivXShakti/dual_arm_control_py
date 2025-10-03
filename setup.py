@@ -33,6 +33,7 @@ setup(
             'e_torque_test = dual_arm_control_py.e_torque_test:main',
             'e_box = dual_arm_control_py.e_box:main',
             'e_pushpa = dual_arm_control_py.e_pushpa:main',
+            'e_vision_test = dual_arm_control_py.e_vision_test:main',
 
             'e_fts = dual_arm_control_py.fts:main', 
 

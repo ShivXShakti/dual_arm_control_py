@@ -13,4 +13,4 @@ position_commander:
     blending_params_pub_f: false 
     torque_d_pub_f: false
     torque_a_pub_f: false
-    pose_from_vision: false
+    vision_f: true
