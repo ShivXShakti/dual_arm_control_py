@@ -26,7 +26,7 @@ class TrajectorySubscriber(Node):
     def listener_callback(self, msg: Float64MultiArray):
         # Log received trajectory point
         # Republish to /position_controller/commands
-        joints = np.concatenate(([0.0 for _ in range(7)], msg.data))
+        joints = np.concatenate((msg.data, [0.0 for _ in range(7)]))
         msg = Float64MultiArray()
             
         msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], 
