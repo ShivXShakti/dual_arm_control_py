@@ -88,6 +88,8 @@ class TrajectoryGenerator():
                 [0, 0, -l5],
                 [0, 0, 0],
             ])
+
+            
             self.joints_vel_r = np.cross(self.joints_r, self.omega_r) 
             self.screwlist_r = np.vstack((self.omega_r.T,(np.cross(self.joints_r, self.omega_r)).T))
             self.M_er = np.array([[0, -1, 0, 0], 
@@ -113,6 +115,7 @@ class TrajectoryGenerator():
                 [0, 0, l5],
                 [0, 0, 0],
             ])
+
             self.joints_vel_l = np.cross(self.joints_l, self.omega_l) 
             self.screwlist_l = np.vstack((self.omega_l.T,(np.cross(self.joints_l, self.omega_l)).T))
             self.M_el = np.array([[0, -1, 0, 0], 
@@ -185,6 +188,57 @@ class TrajectoryGenerator():
                                 [0, 0, -1, -l1-l2-l3-l4-l5], 
                                 [1, 0, 0, 0], 
                                 [0, 0, 0, 1]])
+            
+            
+            self.M01_r = np.array([[0, 1, 0, 0.0048],
+                            [0, 0, -1, -0.1104],
+                            [-1, 0, 0, 0],
+                            [0, 0, 0, 1]])
+
+            self.M12_r = np.array([[1, 0, 0, -0.0001],
+                            [0, 0, 1, -0.0052],
+                            [0, -1, 0, 0.2685],
+                            [0, 0, 0, 1]])
+
+            self.M23_r = np.array([[1, 0, 0, 0.0004],
+                            [0, 0, -1, -0.1763],
+                            [0, 1, 0, -0.0013],
+                            [0, 0, 0, 1]])
+
+            self.M34_r = np.array([[1, 0, 0, -0.0019],
+                            [0, 0, 1, 0.0006],
+                            [0, -1, 0, 0.1720],
+                            [0, 0, 0, 1]])
+
+            self.M45_r = np.array([[1, 0, 0, 0.0023],
+                            [0, 0, -1, -0.1573],
+                            [0, 1, 0, 0.0007],
+                            [0, 0, 0, 1]])
+
+            self.M56_r = np.array([[0, -1, 0, -0.0006],
+                            [0, 0, 1, 0.0017],
+                            [-1, 0, 0, 0.1272],
+                            [0, 0, 0, 1]])
+
+            self.M67_r = np.array([[0, 0, -1, -0.1150],
+                            [0, -1, 0, 0.0001],
+                            [-1, 0, 0, -0.0012],
+                            [0, 0, 0, 1]])
+
+            self.M78_r = np.array([[-1, 0, 0, -0.0005],
+                            [0, -1, 0, 0],
+                            [0, 0, 1, 0.0538],
+                            [0, 0, 0, 1]])
+            
+            self.G1_r = np.diag([0.021179449, 0.018149857, 0.010600743, 4.61, 4.61, 4.61])
+            self.G2_r = np.diag([0.009550997, 0.004248296, 0.009981766, 2.77, 2.77, 2.77])
+            self.G3_r = np.diag([0.015766135, 0.014539597, 0.006351294, 3.48, 3.48, 3.48])
+            self.G4_r = np.diag([0.014614661, 0.004016223, 0.013890893, 2.62, 2.62, 2.62])
+            self.G5_r = np.diag([0.003987471, 0.003569875, 0.002516753, 2.004, 2.004, 2.004])
+            self.G6_r = np.diag([0.008687129, 0.002655054, 0.008247074, 2.15, 2.15, 2.15])
+            self.G7_r = np.diag([0.00027743306, 0.0002738245, 0.00030314302, 1.37, 1.37, 1.37])
+
+
             #     left arm
             self.omega_l = np.array([
                 [0,-1,0],
@@ -210,6 +264,209 @@ class TrajectoryGenerator():
                                 [0, 0, -1, l1+l2+l3+l4+l5], 
                                 [1, 0, 0, 0], 
                                 [0, 0, 0, 1]])
+            self.M01_l = np.array([[0, -1, 0, -0.0048],
+                            [0,  0, 1,  0.1103],
+                            [-1, 0, 0,  0],
+                            [0,  0, 0,  1]])
+
+            self.M12_l = np.array([[1, 0, 0, -0.0001],
+                            [0, 0, 1, -0.0052],
+                            [0, -1, 0, 0.2685],
+                            [0, 0, 0, 1]])
+
+            self.M23_l = np.array([[1, 0, 0, 0.0004],
+                            [0, 0, -1, -0.1763],
+                            [0, 1, 0, -0.0013],
+                            [0, 0, 0, 1]])
+
+            self.M34_l = np.array([[1, 0, 0, -0.0019],
+                            [0, 0, 1, 0.0006],
+                            [0, -1, 0, 0.1720],
+                            [0, 0, 0, 1]])
+
+            self.M45_l = np.array([[-1, 0, 0, 0.0010],
+                            [0, 0, -1, -0.1573],
+                            [0, -1, 0, 0.0016],
+                            [0, 0, 0, 1]])
+
+            self.M56_l = np.array([[0, -1, 0, -0.0006],
+                            [0, 0, 1, 0.0017],
+                            [-1, 0, 0, 0.1272],
+                            [0, 0, 0, 1]])
+
+            self.M67_l = np.array([[0, 0, -1, -0.1150],
+                            [0, -1, 0, 0.0001],
+                            [-1, 0, 0, -0.0012],
+                            [0, 0, 0, 1]])
+
+            self.M78_l = np.array([[-1, 0, 0, -0.0005],
+                            [0, -1, 0, 0],
+                            [0, 0, 1, 0.0538],
+                            [0, 0, 0, 1]])
+            
+
+            self.G1_l = np.diag([0.021179449, 0.018149857, 0.010600743, 4.61, 4.61, 4.61])
+            self.G2_l = np.diag([0.009550997, 0.004248296, 0.009981766, 2.77, 2.77, 2.77])
+            self.G3_l = np.diag([0.015766135, 0.014539597, 0.006351294, 3.48, 3.48, 3.48])
+            self.G4_l = np.diag([0.014614661, 0.004016223, 0.013890893, 2.62, 2.62, 2.62])
+            self.G5_l = np.diag([0.003987471, 0.003569875, 0.002516753, 2.004, 2.004, 2.004])
+            self.G6_l = np.diag([0.008687129, 0.002655054, 0.008247074, 2.15, 2.15, 2.15])
+            self.G7_l = np.diag([0.00027743306, 0.0002738245, 0.00030314302, 1.37, 1.37, 1.37])
+            
+    
+    def ad(self, V):
+        """Calculate the 6x6 matrix [adV] of the given 6-vector
+
+        :param V: A 6-vector spatial velocity
+        :return: The corresponding 6x6 matrix [adV]
+
+        Used to calculate the Lie bracket [V1, V2] = [adV1]V2
+
+        Example Input:
+            V = np.array([1, 2, 3, 4, 5, 6])
+        Output:
+            np.array([[ 0, -3,  2,  0,  0,  0],
+                    [ 3,  0, -1,  0,  0,  0],
+                    [-2,  1,  0,  0,  0,  0],
+                    [ 0, -6,  5,  0, -3,  2],
+                    [ 6,  0, -4,  3,  0, -1],
+                    [-5,  4,  0, -2,  1,  0]])
+        """
+        omgmat = self.VecToso3([V[0], V[1], V[2]])
+        return np.r_[np.c_[omgmat, np.zeros((3, 3))],
+                    np.c_[self.VecToso3([V[3], V[4], V[5]]), omgmat]]
+
+    def InverseDynamics(self, thetalist, dthetalist, ddthetalist, g, Ftip, Mlist, \
+                    Glist, Slist):
+        """Computes inverse dynamics in the space frame for an open chain robot
+
+        :param thetalist: n-vector of joint variables
+        :param dthetalist: n-vector of joint rates
+        :param ddthetalist: n-vector of joint accelerations
+        :param g: Gravity vector g
+        :param Ftip: Spatial force applied by the end-effector expressed in frame
+                    {n+1}
+        :param Mlist: List of link frames {i} relative to {i-1} at the home
+                    position
+        :param Glist: Spatial inertia matrices Gi of the links
+        :param Slist: Screw axes Si of the joints in a space frame, in the format
+                    of a matrix with axes as the columns
+        :return: The n-vector of required joint forces/torques
+        This function uses forward-backward Newton-Euler iterations to solve the
+        equation:
+        taulist = Mlist(thetalist)ddthetalist + c(thetalist,dthetalist) \
+                + g(thetalist) + Jtr(thetalist)Ftip
+
+        Example Input (3 Link Robot):
+            thetalist = np.array([0.1, 0.1, 0.1])
+            dthetalist = np.array([0.1, 0.2, 0.3])
+            ddthetalist = np.array([2, 1.5, 1])
+            g = np.array([0, 0, -9.8])
+            Ftip = np.array([1, 1, 1, 1, 1, 1])
+            M01 = np.array([[1, 0, 0,        0],
+                            [0, 1, 0,        0],
+                            [0, 0, 1, 0.089159],
+                            [0, 0, 0,        1]])
+            M12 = np.array([[ 0, 0, 1,    0.28],
+                            [ 0, 1, 0, 0.13585],
+                            [-1, 0, 0,       0],
+                            [ 0, 0, 0,       1]])
+            M23 = np.array([[1, 0, 0,       0],
+                            [0, 1, 0, -0.1197],
+                            [0, 0, 1,   0.395],
+                            [0, 0, 0,       1]])
+            M34 = np.array([[1, 0, 0,       0],
+                            [0, 1, 0,       0],
+                            [0, 0, 1, 0.14225],
+                            [0, 0, 0,       1]])
+            G1 = np.diag([0.010267, 0.010267, 0.00666, 3.7, 3.7, 3.7])
+            G2 = np.diag([0.22689, 0.22689, 0.0151074, 8.393, 8.393, 8.393])
+            G3 = np.diag([0.0494433, 0.0494433, 0.004095, 2.275, 2.275, 2.275])
+            Glist = np.array([G1, G2, G3])
+            Mlist = np.array([M01, M12, M23, M34])
+            Slist = np.array([[1, 0, 1,      0, 1,     0],
+                            [0, 1, 0, -0.089, 0,     0],
+                            [0, 1, 0, -0.089, 0, 0.425]]).T
+        Output:
+            np.array([74.69616155, -33.06766016, -3.23057314])
+        """
+        n = len(thetalist)
+        Mi = np.eye(4)
+        Ai = np.zeros((6, n))
+        AdTi = [[None]] * (n + 1)
+        Vi = np.zeros((6, n + 1))
+        Vdi = np.zeros((6, n + 1))
+        Vdi[:, 0] = np.r_[[0, 0, 0], -np.array(g)]
+        AdTi[n] = self.Adjoint(self.TransInv(Mlist[n]))
+        Fi = np.array(Ftip).copy()
+        taulist = np.zeros(n)
+        for i in range(n):
+            Mi = np.dot(Mi,Mlist[i])
+            Ai[:, i] = np.dot(self.Adjoint(self.TransInv(Mi)), np.array(Slist)[:, i])
+            AdTi[i] = self.Adjoint(np.dot(self.MatrixExp6(self.VecTose3(Ai[:, i] * \
+                                                -thetalist[i])), \
+                                    self.TransInv(Mlist[i])))
+            Vi[:, i + 1] = np.dot(AdTi[i], Vi[:,i]) + Ai[:, i] * dthetalist[i]
+            Vdi[:, i + 1] = np.dot(AdTi[i], Vdi[:, i]) \
+                        + Ai[:, i] * ddthetalist[i] \
+                        + np.dot(self.ad(Vi[:, i + 1]), Ai[:, i]) * dthetalist[i]
+        for i in range (n - 1, -1, -1):
+            Fi = np.dot(np.array(AdTi[i + 1]).T, Fi) \
+                + np.dot(np.array(Glist[i]), Vdi[:, i + 1]) \
+                - np.dot(np.array(self.ad(Vi[:, i + 1])).T, \
+                        np.dot(np.array(Glist[i]), Vi[:, i + 1]))
+            taulist[i] = np.dot(np.array(Fi).T, Ai[:, i])
+        return taulist
+    
+    def GravityForces(self, thetalist, g, Mlist, Glist, Slist):
+        """Computes the joint forces/torques an open chain robot requires to
+        overcome gravity at its configuration
+
+        :param thetalist: A list of joint variables
+        :param g: 3-vector for gravitational acceleration
+        :param Mlist: List of link frames i relative to i-1 at the home position
+        :param Glist: Spatial inertia matrices Gi of the links
+        :param Slist: Screw axes Si of the joints in a space frame, in the format
+                    of a matrix with axes as the columns
+        :return grav: The joint forces/torques required to overcome gravity at
+                    thetalist
+        This function calls InverseDynamics with Ftip = 0, dthetalist = 0, and
+        ddthetalist = 0.
+
+        Example Inputs (3 Link Robot):
+            thetalist = np.array([0.1, 0.1, 0.1])
+            g = np.array([0, 0, -9.8])
+            M01 = np.array([[1, 0, 0,        0],
+                            [0, 1, 0,        0],
+                            [0, 0, 1, 0.089159],
+                            [0, 0, 0,        1]])
+            M12 = np.array([[ 0, 0, 1,    0.28],
+                            [ 0, 1, 0, 0.13585],
+                            [-1, 0, 0,       0],
+                            [ 0, 0, 0,       1]])
+            M23 = np.array([[1, 0, 0,       0],
+                            [0, 1, 0, -0.1197],
+                            [0, 0, 1,   0.395],
+                            [0, 0, 0,       1]])
+            M34 = np.array([[1, 0, 0,       0],
+                            [0, 1, 0,       0],
+                            [0, 0, 1, 0.14225],
+                            [0, 0, 0,       1]])
+            G1 = np.diag([0.010267, 0.010267, 0.00666, 3.7, 3.7, 3.7])
+            G2 = np.diag([0.22689, 0.22689, 0.0151074, 8.393, 8.393, 8.393])
+            G3 = np.diag([0.0494433, 0.0494433, 0.004095, 2.275, 2.275, 2.275])
+            Glist = np.array([G1, G2, G3])
+            Mlist = np.array([M01, M12, M23, M34])
+            Slist = np.array([[1, 0, 1,      0, 1,     0],
+                            [0, 1, 0, -0.089, 0,     0],
+                            [0, 1, 0, -0.089, 0, 0.425]]).T
+        Output:
+            np.array([28.40331262, -37.64094817, -5.4415892])
+        """
+        n = len(thetalist)
+        return self.InverseDynamics(thetalist, [0] * n, [0] * n, g, \
+                            [0, 0, 0, 0, 0, 0], Mlist, Glist, Slist)
+    
     def compute_differentiation(self, prev, curr, dt):
         """
         Compute linear velocity given previous pose, current pose, and time increment.
@@ -1287,6 +1544,35 @@ class TrajectoryGenerator():
         AJJL = Jl.T@self.Adjoint(tbfl) 
         AJJR = Jr.T@self.Adjoint(tbfr) 
         return np.vstack((beta, omega.reshape(2,1), lamb.reshape(2,1))), AJJL, AJJR
+    def get_tau(self, theta, thetadot):
+        g = np.array([0, 0, -9.8])
+        Glist_l = np.array([self.G1_l, self.G2_l, self.G3_l, self.G4_l, self.G5_l, self.G6_l, self.G7_l])
+        Mlist_l = np.array([self.M01_l, self.M12_l, self.M23_l, self.M34_l, self.M45_l, self.M56_l, self.M67_l, self.M78_l])
+
+        Glist_r = np.array([self.G1_r, self.G2_r, self.G3_r, self.G4_r, self.G5_r, self.G6_r, self.G7_r])
+        Mlist_r = np.array([self.M01_r, self.M12_r, self.M23_r, self.M34_r, self.M45_r, self.M56_r, self.M67_r, self.M78_r])
+        tau = np.concatenate((self.GravityForces(theta[0:7], g, Mlist_l, Glist_l, self.screwlist_l),self.GravityForces(theta[7:14], g, Mlist_r, Glist_r, self.screwlist_r)))
+
+        kp = 0.001*np.array([[32000,0,0,0,0,0,0],
+                            [0,70000,0,0,0,0,0],
+                            [0,0,16000,0,0,0,0],
+                            [0,0,0,60000,0,0,0],
+                            [0,0,0,0,4000,0,0],
+                            [0,0,0,0,0,50000,0],
+                            [0,0,0,0,0,0,200]])
+        KP = np.vstack((np.hstack((kp, np.zeros((7,7)))), np.hstack((np.zeros((7,7)),kp))))
+        #print(KP)
+        kd = 0.01*np.array([[6,0,0,0,0,0,0],
+                            [0,70,0,0,0,0,0],
+                            [0,0,16,0,0,0,0],
+                            [0,0,0,60,0,0,0],
+                            [0,0,0,0,4,0,0],
+                            [0,0,0,0,0,50,0],
+                            [0,0,0,0,0,0,0.10]])
+        KD = np.vstack((np.hstack((kd, np.zeros((7,7)))), np.hstack((np.zeros((7,7)),kd))))
+        tau + KP@(np.array([0.0 for _ in range(14)])-np.array(theta[0:14])) + KD@(-np.array(thetadot[0:14]))
+        return tau #+ KP@(np.array([0.0 for _ in range(14)])-np.array(theta[0:14])) + KD@(-np.array(thetadot[0:14])) #tau + 1*(-np.array(thetadot[0:14]))
+        
   
 if __name__== "__main__":
     sampling_frequency = 100.0
@@ -1294,7 +1580,8 @@ if __name__== "__main__":
     ref_frame = "space"
     controller_switch = '3'
     planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, ref_frame=ref_frame, controller_switch=controller_switch)
-    print(f"left:{planner_obj.screwlist_l},'\n' right: {planner_obj.screwlist_r}")
+    print(f"tau:{planner_obj.get_tau([0.0 for _ in range(14)], [0.0 for _ in range(14)])}")
+    #print(f"left:{planner_obj.screwlist_l},'\n' right: {planner_obj.screwlist_r}")
  
     
     """l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
