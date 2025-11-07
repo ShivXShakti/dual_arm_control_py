@@ -128,7 +128,7 @@ class PositionCommander(Node):
     def both_arm_cmd(self, theta, thetadot):
         tau = self.planner_obj.get_tau(theta=theta, thetadot=thetadot)
         msg = Float64MultiArray()
-        msg.data = [tau[0], tau[1], tau[2], tau[3], tau[4], tau[5], tau[6], tau[7], tau[8], tau[9], tau[10], tau[11], tau[12], tau[13], 0.0, 0.0]
+        msg.data = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, tau[7], tau[8], tau[9], tau[10], tau[11], tau[12], tau[13], 0.0, 0.0]
         self.publisher_.publish(msg)
         return tau
 

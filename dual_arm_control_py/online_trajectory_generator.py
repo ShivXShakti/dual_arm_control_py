@@ -236,7 +236,7 @@ class TrajectoryGenerator():
             self.G4_r = np.diag([0.014614661, 0.004016223, 0.013890893, 2.62, 2.62, 2.62])
             self.G5_r = np.diag([0.003987471, 0.003569875, 0.002516753, 2.004, 2.004, 2.004])
             self.G6_r = np.diag([0.008687129, 0.002655054, 0.008247074, 2.15, 2.15, 2.15])
-            self.G7_r = np.diag([0.00027743306, 0.0002738245, 0.00030314302, 1.37, 1.37, 1.37])
+            self.G7_r = np.diag([0.00027743306, 0.0002738245, 0.00030314302, 1.64, 1.64, 1.64])
 
 
             #     left arm
@@ -1544,6 +1544,13 @@ class TrajectoryGenerator():
         AJJL = Jl.T@self.Adjoint(tbfl) 
         AJJR = Jr.T@self.Adjoint(tbfr) 
         return np.vstack((beta, omega.reshape(2,1), lamb.reshape(2,1))), AJJL, AJJR
+    def kp_kd_tunning(self):
+        set_t = np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,   0.01, 0.009, 0.008, 0.007, 0.006, 0.005, 0.004])
+        omega = 4.0/set_t
+        kp = pow(omega,2)
+        zeta = 1
+        kd = 2*zeta*omega
+        return kp, kd
     def get_tau(self, theta, thetadot):
         g = np.array([0, 0, -9.8])
         Glist_l = np.array([self.G1_l, self.G2_l, self.G3_l, self.G4_l, self.G5_l, self.G6_l, self.G7_l])
@@ -1553,25 +1560,29 @@ class TrajectoryGenerator():
         Mlist_r = np.array([self.M01_r, self.M12_r, self.M23_r, self.M34_r, self.M45_r, self.M56_r, self.M67_r, self.M78_r])
         tau = np.concatenate((self.GravityForces(theta[0:7], g, Mlist_l, Glist_l, self.screwlist_l),self.GravityForces(theta[7:14], g, Mlist_r, Glist_r, self.screwlist_r)))
 
-        kp = 0.001*np.array([[32000,0,0,0,0,0,0],
-                            [0,70000,0,0,0,0,0],
-                            [0,0,16000,0,0,0,0],
-                            [0,0,0,60000,0,0,0],
-                            [0,0,0,0,4000,0,0],
-                            [0,0,0,0,0,50000,0],
-                            [0,0,0,0,0,0,200]])
+        ### params tunning
+        kp = np.array([[10,0,0,0,0,0,0],
+                            [0,3000,0,0,0,0,0],
+                            [0,0,300,0,0,0,0],
+                            [0,0,0,4000,0,0,0],
+                            [0,0,0,0,200,0,0],
+                            [0,0,0,0,0,4000,0],
+                            [0,0,0,0,0,0,100]])
         KP = np.vstack((np.hstack((kp, np.zeros((7,7)))), np.hstack((np.zeros((7,7)),kp))))
         #print(KP)
-        kd = 0.01*np.array([[6,0,0,0,0,0,0],
-                            [0,70,0,0,0,0,0],
-                            [0,0,16,0,0,0,0],
-                            [0,0,0,60,0,0,0],
+        kd = np.array([[2,0,0,0,0,0,0],
+                            [0,40,0,0,0,0,0],
+                            [0,0,10,0,0,0,0],
+                            [0,0,0,40,0,0,0],
                             [0,0,0,0,4,0,0],
-                            [0,0,0,0,0,50,0],
+                            [0,0,0,0,0,40,0],
                             [0,0,0,0,0,0,0.10]])
         KD = np.vstack((np.hstack((kd, np.zeros((7,7)))), np.hstack((np.zeros((7,7)),kd))))
-        tau + KP@(np.array([0.0 for _ in range(14)])-np.array(theta[0:14])) + KD@(-np.array(thetadot[0:14]))
-        return tau #+ KP@(np.array([0.0 for _ in range(14)])-np.array(theta[0:14])) + KD@(-np.array(thetadot[0:14])) #tau + 1*(-np.array(thetadot[0:14]))
+        #tau + KP@(np.array([0.0 for _ in range(14)])-np.array(theta[0:14])) + KD@(-np.array(thetadot[0:14]))
+        """kp, kd = self.kp_kd_tunning()
+        KP = kp@np.eye(14)
+        KD = kd@np.eye(14)"""
+        return tau + KP@(np.array([0.0 for _ in range(14)])-np.array(theta[0:14])) + KD@(-np.array(thetadot[0:14])) #tau + 1*(-np.array(thetadot[0:14]))
         
   
 if __name__== "__main__":
@@ -1579,8 +1590,8 @@ if __name__== "__main__":
     traj_type = "screw"
     ref_frame = "space"
     controller_switch = '3'
-    planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, ref_frame=ref_frame, controller_switch=controller_switch)
-    print(f"tau:{planner_obj.get_tau([0.0 for _ in range(14)], [0.0 for _ in range(14)])}")
+    #planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, ref_frame=ref_frame, controller_switch=controller_switch)
+    #print(f"tau:{planner_obj.get_tau([0.0 for _ in range(14)], [0.0 for _ in range(14)])}")
     #print(f"left:{planner_obj.screwlist_l},'\n' right: {planner_obj.screwlist_r}")
  
     

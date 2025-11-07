@@ -30,7 +30,7 @@ class TrajectorySubscriber(Node):
         msg = Float64MultiArray()
             
         msg.data = [joints[0], joints[1], joints[2], joints[3], joints[4], joints[5], joints[6], 
-                    joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13]]
+                    joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], 0.0, 0.0]
         self.publisher_.publish(msg)
         self.get_logger().info(f"Received trajectory point: {msg.data}")
         #self.get_logger().info("Republished to /position_controller/commands")

@@ -37,6 +37,8 @@ setup(
             'e_llm_ros = dual_arm_control_py.llm_ros:main',
             'moveit_control = dual_arm_control_py.moveit_control:main',
             'moveit_control_hw = dual_arm_control_py.moveit_control_hw:main',
+            'e_effort_test = dual_arm_control_py.e_effort_test:main',
+            
 
             'e_fts = dual_arm_control_py.fts:main', 
 
