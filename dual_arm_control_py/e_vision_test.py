@@ -36,14 +36,8 @@ class PositionCommander(Node):
         self.hold_f = False
         self.hold_t = self.total_time
 
-        self.T_1l = np.array([[0, -1, 0, 0], 
-                                 [0, 0, -1, l1+l2+l3+l4+l5], 
-                                 [1, 0, 0, 0], 
-                                 [0, 0, 0, 1]])
-        self.T_1r = np.array([[0, -1, 0, 0], 
-                                 [0, 0, -1, -l1-l2-l3-l4-l5], 
-                                 [1, 0, 0, 0], 
-                                 [0, 0, 0, 1]])
+        self.T_1l = None
+        self.T_1r = None
         
         self.gripper_cl = [-3.1, 2.7, 103, 40.3,
                            -4.2, 14.8, 105.1, 40.3,
@@ -172,24 +166,15 @@ class PositionCommander(Node):
             c = 0
             pose = obj.pose_stamped.pose
             name = obj.object_name
-            if obj.object_name == "cup":
-                self.T_1l = np.array([[0, 0.7071, -0.7071, pose.position.x], 
-                                        [0, 0.7071, 0.7071, pose.position.y], 
-                                        [1, 0, 0, pose.position.z], 
-                                        [0, 0, 0, 1]])
-                self.get_logger().info(f"Got left arm pose: {self.T_1l}")
-            """else:
-                self.get_logger().info(f"{c}:Didn't get left arm pose")"""
            
-            if obj.object_name == "bottle":
-                self.T_1r = np.array([[0, 0.7071, 0.7071, pose.position.x], 
-                                        [0, -0.7071, 0.7071, pose.position.y], 
-                                        [1, 0, 0, pose.position.z], 
-                                        [0, 0, 0, 1]])
-                self.get_logger().info(f"Got right arm pose: {self.T_1r}")
-            """else:
-                self.get_logger().info(f"{c}:Didn't get right arm pose")"""
-        self.vision_callback_f = True
+            if name == "bottle":
+                self.T_1r = self.T_init_r
+                self.T_1l = np.array([[0, 0.7071, -0.7071, pose.position.x], 
+                                 [0, 0.7071, 0.7071, pose.position.y], 
+                                 [1, 0, 0, pose.position.z], 
+                                 [0, 0, 0, 1]])
+                self.get_logger().info(f"Got cam left arm pose: {self.T_1l}")
+                self.vision_callback_f = True
 
     def gripper_status_callback(self,msg):
         self.gripper_callback_status = True
@@ -441,17 +426,6 @@ class PositionCommander(Node):
               
                 joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_1l,
                                     T_init_r=self.T_init_r, T_final_r=self.T_1r)
-                self.prev_joints = joints
-            
-            #------ Pose-------
-            elif self.t_counter <= self.tc2:
-                if self.t_counter<=self.tc1+1/self.sampling_frequency:
-                    self.get_logger().info(f"Reaching grasp pose ...")
-                elif self.t_counter >= self.tc2-1/self.sampling_frequency:
-                    self.get_logger().info(f"Reached grasp pose ...")
-                
-                joints = self.both_arm_cmd(t_counter=self.t_counter-self.tc1, current_js=angle, traj_time=self.return_t,  T_init_l=self.T_1l, T_final_l=self.T_init_l,
-                                    T_init_r=self.T_1r, T_final_r=self.T_init_r)
                 self.prev_joints = joints
     
             else:
