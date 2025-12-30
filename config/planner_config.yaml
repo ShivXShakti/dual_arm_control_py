@@ -2,9 +2,9 @@ position_commander:
   ros__parameters:
     sampling_frequency: 100.0
     traj_typ: "screw"
-    ref_frame: "space" 
+    ref_frame: "body" 
     nullspace_motion: "fullbody"
-    controller_switch: '3'
+    controller_switch: '0'
     use_fake_hardware: true
     data_save_path: "/home/svaya/Desktop/rde_darm_testing/src/dual_arm_control_py/data/"
     pose_pub_f: false
