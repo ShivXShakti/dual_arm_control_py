@@ -35,6 +35,10 @@ class TrajectoryGenerator():
         self.completion_f = False
         #-------- click ----------
         self.joint_states_prev = None
+        self.X_pcmdr = None
+        self.X_pcmdl = None
+        self.x_cmdl = None
+        self.x_cmdr = None
         self.T_prev_l = None
         self.T_prev_r = None
         self.controller_switch = controller_switch
@@ -44,7 +48,7 @@ class TrajectoryGenerator():
         #-----------------------------------------------------------------------
         #-----------------------------------------------------------------------
         # ------modify accordingly-------
-        self.k_ = np.array([[1.777,0,0,0,0,0],
+        self.k_ = 0.8*np.array([[1.777,0,0,0,0,0],
                             [0,1.777,0,0,0,0],
                             [0,0,1.777,0,0,0],
                             [0,0,0,1.777,0,0],
@@ -1418,7 +1422,32 @@ class TrajectoryGenerator():
         Jl, Jr, JJT_inv_l, JJT_inv_r = self.jacobian(theta=theta, nullspace_motion=nullspace_motion)
         T_actual_l, T_actual_r = self.fk(theta=theta)
         #print(f"T_instant_l:{T_instant_l}, Jl:{Jl}")
+        R_tor_ee = np.array([[0,-1,0],[0,0,-1], [1,0,0]])
+        if self.X_pcmdl is None:
+            self.X_pcmdl = np.array([0.0 for _ in range(3)])
+            self.x_cmdl = R_tor_ee@np.array([0.0 for _ in range(3)])
+        if self.X_pcmdr is None:
+            self.X_pcmdr = np.array([0.0 for _ in range(3)])
+            self.x_cmdr = R_tor_ee@np.array([0.0 for _ in range(3)])
         
+        
+        
+        x_dot_cmdl = self.admittance_control(fts_data=fts_data[0:6], x_cmd=self.x_cmdl.squeeze())
+        x_dot_cmdr = self.admittance_control(fts_data=fts_data[6:12], x_cmd=self.x_cmdr.squeeze())
+        self.x_cmdl = R_tor_ee@self.integrate_joint_positions(theta_prev=self.X_pcmdl.reshape(3,1), thetadot=x_dot_cmdl.reshape(3,1), dt=1/self.sampling_frequency)
+        self.x_cmdr = R_tor_ee@self.integrate_joint_positions(theta_prev=self.X_pcmdr.reshape(3,1), thetadot=x_dot_cmdr.reshape(3,1), dt=1/self.sampling_frequency)
+
+        print(f"x_cmdl:{x_dot_cmdr}")
+
+        
+        self.X_pcmdl = self.x_cmdl
+        self.X_pcmdr = self.x_cmdr
+        # print(f"T_instant_l:{T_instant_r}")
+
+        # T_instant_l[0:3,3] = T_instant_l[0:3,3] + x_cmdl.reshape(1,3).squeeze()
+        # T_instant_r[0:3,3] = T_instant_r[0:3,3] + np.array([0,x_cmdr.squeeze()[1],0]).reshape(1,3)#x_cmdr.reshape(1,3).squeeze()
+        # print(f"T_instant_l:{T_instant_r}")
+
         #---------- Null space condition----------
         if self.joint_states_prev is None:
             self.joint_states_prev = theta
@@ -1428,8 +1457,10 @@ class TrajectoryGenerator():
         offset_error_l = self.offset_error(T_instant_l, T_actual_l, T_instant_r, T_actual_r)
         offset_error_r = self.offset_error(T_instant_r, T_actual_r, T_instant_l, T_actual_l)
 
-        joint_states_dot_inst_l = self.controller(Jl, JJT_inv_l, T_instant_l, T_actual_l, posedot_l, q_dot_constraints[0:7], q_dot_mi[0:7], beta[0], offset_error_l,controller_switch=controller_switch, fts_data=fts_data)
-        joint_states_dot_inst_r = self.controller(Jr, JJT_inv_r, T_instant_r, T_actual_r, posedot_r, q_dot_constraints[7:14], q_dot_mi[7:14], beta[1], offset_error_r,controller_switch=controller_switch, fts_data=fts_data)
+        
+
+        joint_states_dot_inst_l = self.controller(Jl, JJT_inv_l, T_instant_l, T_actual_l, posedot_l, q_dot_constraints[0:7], q_dot_mi[0:7], beta[0], offset_error_l,controller_switch=controller_switch, x_dot_cmd=x_dot_cmdl)
+        joint_states_dot_inst_r = self.controller(Jr, JJT_inv_r, T_instant_r, T_actual_r, posedot_r, q_dot_constraints[7:14], q_dot_mi[7:14], beta[1], offset_error_r,controller_switch=controller_switch, x_dot_cmd=x_dot_cmdr)
         
         joint_states_desired_l = self.integrate_joint_positions(np.array(joint_states_dot_inst_l).flatten(), self.joint_states_prev[0:7], 1/self.sampling_frequency)
         joint_states_desired_r = self.integrate_joint_positions(np.array(joint_states_dot_inst_r).flatten(), self.joint_states_prev[7:14], 1/self.sampling_frequency)
@@ -1440,7 +1471,7 @@ class TrajectoryGenerator():
         return joint_states_desired
     
     
-    def controller(self, J, JJT_inv, T_instant, T_actual, posedot, q_dot_constraints, q_dot_mi, beta, offset_error,controller_switch, fts_data):
+    def controller(self, J, JJT_inv, T_instant, T_actual, posedot, q_dot_constraints, q_dot_mi, beta, offset_error,controller_switch, x_dot_cmd):
         """case 1:
                 2:
                 3:
@@ -1452,7 +1483,8 @@ class TrajectoryGenerator():
             case '0':
                 if self.ref_frame == "body":
                     if self.admittance:
-                        joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1) + self.admittance_control(fts_data=fts_data).reshape(6,1)+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
+                        joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1) + np.concatenate((np.array([0,0,0]).reshape(3,1),x_dot_cmd.reshape(3,1)))+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
+                        #joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1) + self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
                     else:
                         joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1))
                 elif self.ref_frame == "space":
@@ -1569,15 +1601,11 @@ class TrajectoryGenerator():
         kd = 2*zeta*omega
         return kp, kd
     
-    def admittance_control(self, fts_data, B=np.diag([0.1, 0.1, 0.1, 0.1, 0.1, 10.0]), K=np.eye(6), M=np.eye(6)):
-        Rot_ee_fts_r = np.array([[0,-1,0],[1,0,0],[0,0,1]])
-        Rot_ee_fts_l = np.array([[0,-1,0],[1,0,0],[0,0,1]])
-
-        fts_data_ee_l = np.concatenate((Rot_ee_fts_l@fts_data[0:3], Rot_ee_fts_l@fts_data[3:6]))
-        fts_data_ee_r = np.concatenate((Rot_ee_fts_r@fts_data[6:9], Rot_ee_fts_r@fts_data[9:12]))
-        #fts_data_ee_r = np.concatenate((fts_data[6:9], fts_data[9:12]))
-
-        X_dot_cmd = np.linalg.inv(B)@fts_data_ee_r
+    def admittance_control(self, fts_data,x_cmd, B=np.diag([5, 5, 5.0]), K=np.diag([5, 5, 5.0]), M=np.diag([5, 5, 5.0])):
+        # Rot_ee_fts = np.array([[0,-1,0],[1,0,0],[0,0,1]])
+        # fts_data_ee = np.concatenate((Rot_ee_fts@fts_data[0:3], Rot_ee_fts@fts_data[3:6]))
+        #fts_data_ee = np.concatenate((fts_data[0:3], fts_data[3:6]))
+        X_dot_cmd = np.linalg.inv(B)@(fts_data[3:6] - K@x_cmd) 
         return X_dot_cmd
 
     def get_tau(self, theta, thetadot):
@@ -1619,15 +1647,13 @@ if __name__== "__main__":
     traj_type = "screw"
     ref_frame = "body"
     controller_switch = '0'
-    planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, ref_frame=ref_frame, controller_switch=controller_switch)
+    planner_obj = TrajectoryGenerator(sampling_frequency=sampling_frequency, ref_frame=ref_frame, controller_switch=controller_switch, admittance=True)
     #print(f"tau:{planner_obj.get_tau([0.0 for _ in range(14)], [0.0 for _ in range(14)])}")
     #print(f"left:{planner_obj.screwlist_l},'\n' right: {planner_obj.screwlist_r}")
     fts_data = np.array([0.0 for _ in range(12)])
-    ad = planner_obj.admittance_control(fts_data=fts_data)
-    print(ad)
  
     
-    """l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
+    l1,l2,l3,l4,l5=0.10555,0.176,0.3,0.32,0.2251
     T_init_r = np.array([[0, -1, 0, 0], 
                                  [0, 0, -1, -l1-l2-l3-l4-l5], 
                                  [1, 0, 0, 0], 
@@ -1635,7 +1661,10 @@ if __name__== "__main__":
     T_final_r = np.array([[0, -1, 0, 0], 
                                 [-1, 0, 0, -l1-l2], 
                                 [0, 0, -1, -l3-l4-l5], 
-                                [0, 0, 0, 1]])"""
+                                [0, 0, 0, 1]])
+    # q = planner_obj.joints_trajectory(t=1, traj_time=1, theta = [0.0 for _ in range(16)], T_init_l=T_init_r, T_final_l = T_init_r, T_init_r= T_init_r, T_final_r= T_init_r, controller_switch=controller_switch, nullspace_motion="fullbody", traj_type="screw", fts_data=fts_data)
+    # print(f"q:{q}")
+    #a = planner_obj.admittance_control
     """Jl = np.eye(6,7)
     Jr = np.eye(6,7)
     t=0.1
