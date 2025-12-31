@@ -1601,7 +1601,7 @@ class TrajectoryGenerator():
         kd = 2*zeta*omega
         return kp, kd
     
-    def admittance_control(self, fts_data,x_cmd, B=np.diag([5, 5, 5.0]), K=np.diag([5, 5, 5.0]), M=np.diag([5, 5, 5.0])):
+    def admittance_control(self, fts_data,x_cmd, B=np.diag([5, 5, 5.0]), K=np.diag([20, 20, 20.0]), M=np.diag([5, 5, 5.0])):
         # Rot_ee_fts = np.array([[0,-1,0],[1,0,0],[0,0,1]])
         # fts_data_ee = np.concatenate((Rot_ee_fts@fts_data[0:3], Rot_ee_fts@fts_data[3:6]))
         #fts_data_ee = np.concatenate((fts_data[0:3], fts_data[3:6]))

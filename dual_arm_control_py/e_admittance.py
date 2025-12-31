@@ -24,7 +24,7 @@ class PositionCommander(Node):
     def modify_accordingly(self):
         l1,l2,l3,l4,l5 = self.dh_l
         self.t1=20
-        self.t2=10
+        self.t2=10 
         self.t3=10
         self.t_offset = 10
         self.return_t=10   
