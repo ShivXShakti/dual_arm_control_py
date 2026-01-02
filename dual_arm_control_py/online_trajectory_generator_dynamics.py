@@ -48,7 +48,7 @@ class TrajectoryGenerator():
         #-----------------------------------------------------------------------
         #-----------------------------------------------------------------------
         # ------modify accordingly-------
-        self.k_ = 0.8*np.array([[1.777,0,0,0,0,0],
+        self.k_ = 2.5*np.array([[1.777,0,0,0,0,0],
                             [0,1.777,0,0,0,0],
                             [0,0,1.777,0,0,0],
                             [0,0,0,1.777,0,0],
@@ -1424,28 +1424,26 @@ class TrajectoryGenerator():
         #print(f"T_instant_l:{T_instant_l}, Jl:{Jl}")
         R_tor_ee = np.array([[0,-1,0],[0,0,-1], [1,0,0]])
         if self.X_pcmdl is None:
-            self.X_pcmdl = np.array([0.0 for _ in range(3)])
-            self.x_cmdl = R_tor_ee@np.array([0.0 for _ in range(3)])
+            self.X_pcmdl = np.array([0.0 for _ in range(6)])
+            self.x_cmdl = np.array([0.0 for _ in range(6)])
         if self.X_pcmdr is None:
-            self.X_pcmdr = np.array([0.0 for _ in range(3)])
-            self.x_cmdr = R_tor_ee@np.array([0.0 for _ in range(3)])
+            self.X_pcmdr = np.array([0.0 for _ in range(6)])
+            self.x_cmdr = np.array([0.0 for _ in range(6)])
         
         
-        
-        x_dot_cmdl = self.admittance_control(fts_data=fts_data[0:6], x_cmd=self.x_cmdl.squeeze())
-        x_dot_cmdr = self.admittance_control(fts_data=fts_data[6:12], x_cmd=self.x_cmdr.squeeze())
-        self.x_cmdl = R_tor_ee@self.integrate_joint_positions(theta_prev=self.X_pcmdl.reshape(3,1), thetadot=x_dot_cmdl.reshape(3,1), dt=1/self.sampling_frequency)
-        self.x_cmdr = R_tor_ee@self.integrate_joint_positions(theta_prev=self.X_pcmdr.reshape(3,1), thetadot=x_dot_cmdr.reshape(3,1), dt=1/self.sampling_frequency)
+        #print(f"=============before admittance:{self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual_l)@T_instant_l)))).reshape(6,1)}")
+        x_dot_cmdl = self.admittance_control(fts_data=fts_data[0:6], x_cmd=self.x_cmdl.squeeze(), T_actual=T_actual_l, T_instant=T_instant_l, posedot=posedot_l)
+        x_dot_cmdr = self.admittance_control(fts_data=fts_data[6:12], x_cmd=self.x_cmdr.squeeze(), T_actual=T_actual_r, T_instant=T_instant_r, posedot=posedot_r)
 
-        print(f"x_cmdl:{x_dot_cmdr}")
+        self.x_cmdl = self.integrate_joint_positions(theta_prev=self.X_pcmdl.reshape(6,1), thetadot=x_dot_cmdl.reshape(6,1), dt=1/self.sampling_frequency)
+        self.x_cmdr = self.integrate_joint_positions(theta_prev=self.X_pcmdr.reshape(6,1), thetadot=x_dot_cmdr.reshape(6,1), dt=1/self.sampling_frequency)
 
-        
         self.X_pcmdl = self.x_cmdl
         self.X_pcmdr = self.x_cmdr
-        # print(f"T_instant_l:{T_instant_r}")
+        #print(f"T_instant_l:{T_instant_r}")
 
         # T_instant_l[0:3,3] = T_instant_l[0:3,3] + x_cmdl.reshape(1,3).squeeze()
-        # T_instant_r[0:3,3] = T_instant_r[0:3,3] + np.array([0,x_cmdr.squeeze()[1],0]).reshape(1,3)#x_cmdr.reshape(1,3).squeeze()
+        # T_instant_r[0:3,3] = T_instant_r[0:3,3] + np.array([0,self.x_cmdr.squeeze()[1],0]).reshape(1,3)#x_cmdr.reshape(1,3).squeeze()
         # print(f"T_instant_l:{T_instant_r}")
 
         #---------- Null space condition----------
@@ -1483,7 +1481,7 @@ class TrajectoryGenerator():
             case '0':
                 if self.ref_frame == "body":
                     if self.admittance:
-                        joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1) + np.concatenate((np.array([0,0,0]).reshape(3,1),x_dot_cmd.reshape(3,1)))+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
+                        joint_states_dot_inst = JJT_inv @ (x_dot_cmd.reshape(6,1))#+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
                         #joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1) + self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
                     else:
                         joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1))
@@ -1601,11 +1599,13 @@ class TrajectoryGenerator():
         kd = 2*zeta*omega
         return kp, kd
     
-    def admittance_control(self, fts_data,x_cmd, B=np.diag([5, 5, 5.0]), K=np.diag([20, 20, 20.0]), M=np.diag([5, 5, 5.0])):
+    def admittance_control(self, fts_data,x_cmd, T_actual, T_instant, posedot, B=10*np.diag([5, 5, 5, 5, 5, 5]), K=0*np.diag([1, 1, 1, 1, 1, 1]), M=np.diag([5, 5, 5.0])):
         # Rot_ee_fts = np.array([[0,-1,0],[1,0,0],[0,0,1]])
         # fts_data_ee = np.concatenate((Rot_ee_fts@fts_data[0:3], Rot_ee_fts@fts_data[3:6]))
         #fts_data_ee = np.concatenate((fts_data[0:3], fts_data[3:6]))
-        X_dot_cmd = np.linalg.inv(B)@(fts_data[3:6] - K@x_cmd) 
+        X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1))+self.k_ @ ((np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + np.array(posedot).reshape(6,1) # - K@x_cmd)
+        #X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1)+self.k_ @ (np.concatenate((np.array([0,0,0]), T_instant[0:3, 3])).reshape(6,1)-x_cmd.reshape(6,1))) + np.array(posedot).reshape(6,1) 
+        #print(f"==============admittance:{np.linalg.inv(B)@(fts_data.reshape(6,1)+K @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))}")
         return X_dot_cmd
 
     def get_tau(self, theta, thetadot):

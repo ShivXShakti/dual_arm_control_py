@@ -23,7 +23,7 @@ class PositionCommander(Node):
 
     def modify_accordingly(self):
         l1,l2,l3,l4,l5 = self.dh_l
-        self.t1=20
+        self.t1=40
         self.t2=10 
         self.t3=10
         self.t_offset = 10
@@ -43,22 +43,22 @@ class PositionCommander(Node):
         self.hold_t = self.tc7
 
         
-        self.T_pre_grasp_l = np.array([[0, 0.7071, -0.7071, 0.4], 
-                                 [0, 0.7071, 0.7071, l1+l2], 
-                                 [1, 0, 0, -l3], 
+        self.T_pre_grasp_l = np.array([[0, -1, 0, 0], 
+                                 [0, 0, -1, l1+l2+l3+l5+0.15], 
+                                 [1, 0, 0, 0], 
                                  [0, 0, 0, 1]])
-        self.T_pre_grasp_r = np.array([[0, 0.7071, 0.7071, 0.4], 
-                                 [0, -0.7071, 0.7071, -l1-l2], 
-                                 [1, 0, 0, -l3], 
+        self.T_pre_grasp_r = np.array([[0, 0, 1, l3+l4], 
+                                 [0, -1, 0, -l1-l2], 
+                                 [1, 0, 0, 0], 
                                  [0, 0, 0, 1]])
         
-        self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5], 
+        self.T_1l = np.array([[0, 0.7071, -0.7071, 0.5],  
                                  [0, 0.7071, 0.7071, l1+l2], 
                                  [1, 0, 0, -l3-0.12], 
                                  [0, 0, 0, 1]])
-        self.T_1r = np.array([[0, 0.7071, 0.7071, 0.5], 
-                                 [0, -0.7071, 0.7071, -l1-l2], 
-                                 [1, 0, 0, -l3-0.14], 
+        self.T_1r = np.array([[0, 0, 1, l3+l4+l5], 
+                                 [0, -1, 0, -l1-l2], 
+                                 [1, 0, 0, 0], 
                                  [0, 0, 0, 1]])
         
         self.T_post_grasp_l = np.array([[0, 0.7071, -0.7071, 0.5], 
@@ -435,22 +435,26 @@ class PositionCommander(Node):
         
             #############  TASK 1 ###################
             #------ Pre pose--------
-            fts_data = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0])
+            fts_data = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
             if self.t_counter <= self.tc1: 
                 if self.t_counter<=1/self.sampling_frequency:
                     self.get_logger().info(f"Reaching pregrasp pose...")
                 elif self.t_counter >= self.tc1-1/self.sampling_frequency:
                     self.get_logger().info(f"Reached pregrasp pose...")
               
-                if self.t_counter <= 5:
+                if self.t_counter<=5:
                     joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_init_l,
-                                    T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch=self.controller_switch, fts_data=np.array([0.0 for _ in range(12)]))
-                elif self.t_counter <= 10:
+                                    T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch="0", fts_data=np.array([0.0 for _ in range(12)]))
+                elif self.t_counter<=9:
                     joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_init_l,
-                                    T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch=self.controller_switch, fts_data=fts_data)
+                                        T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch="0", fts_data=fts_data)
+                elif self.t_counter<=13:
+                    joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_init_l,
+                                        T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch="0", fts_data=np.array([0.0 for _ in range(12)]))
                 else:
                     joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_init_l,
-                                    T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch=self.controller_switch, fts_data=np.array([0.0 for _ in range(12)]))
+                                    T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch="0", fts_data=np.array([0.0 for _ in range(12)]))
+
                 self.prev_joints = joints
               
             else:

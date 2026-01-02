@@ -12,7 +12,7 @@ def generate_launch_description():
     return LaunchDescription([
         Node(
             package='dual_arm_control_py',
-            executable='e_admittance',
+            executable='e_admittance_dynamic',
             name='position_commander',
             output='screen',
             parameters=[config_file]
