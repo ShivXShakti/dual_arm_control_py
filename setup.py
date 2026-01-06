@@ -40,6 +40,8 @@ setup(
             'e_effort_test = dual_arm_control_py.e_effort_test:main',
             'e_admittance = dual_arm_control_py.e_admittance:main',
             'e_admittance_dynamic = dual_arm_control_py.e_admittance_dynamic:main',
+            'e_pose_config_test = dual_arm_control_py.e_pose_config_test:main',
+            
             
 
             'e_fts = dual_arm_control_py.fts:main', 
