@@ -37,7 +37,7 @@ class PositionCommander(Node):
         self.tc5 = self.tc4+self.t_offset
         self.tc6 = self.tc5+self.t_offset
         self.tc7 = self.tc6+self.return_t
-        self.total_time= self.tc7
+        self.total_time= self.tc7 
 
         self.hold_f = False
         self.hold_t = self.tc7

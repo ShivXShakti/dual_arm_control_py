@@ -1481,7 +1481,7 @@ class TrajectoryGenerator():
             case '0':
                 if self.ref_frame == "body":
                     if self.admittance:
-                        joint_states_dot_inst = JJT_inv @ (x_dot_cmd.reshape(6,1))#+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
+                        joint_states_dot_inst = JJT_inv @ (x_dot_cmd.reshape(6,1) + np.array(posedot).reshape(6,1))#+ self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
                         #joint_states_dot_inst = JJT_inv @ (np.array(posedot).reshape(6,1) + self.k_ @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
                     else:
                         joint_states_dot_inst = JJT_inv @ (self.Adjoint(self.TransInv(T_actual)@T_instant)@np.array(posedot).reshape(6,1))
@@ -1599,11 +1599,16 @@ class TrajectoryGenerator():
         kd = 2*zeta*omega
         return kp, kd
     
-    def admittance_control(self, fts_data,x_cmd, T_actual, T_instant, posedot, B=10*np.diag([5, 5, 5, 5, 5, 5]), K=0*np.diag([1, 1, 1, 1, 1, 1]), M=np.diag([5, 5, 5.0])):
+    def admittance_control(self, fts_data,x_cmd, T_actual, T_instant, posedot, B=100*np.diag([1, 1, 1, 1, 1, 1]), K=50*np.diag([1, 1, 1, 1, 1, 1]), M=np.diag([5, 5, 5.0])):
         # Rot_ee_fts = np.array([[0,-1,0],[1,0,0],[0,0,1]])
         # fts_data_ee = np.concatenate((Rot_ee_fts@fts_data[0:3], Rot_ee_fts@fts_data[3:6]))
         #fts_data_ee = np.concatenate((fts_data[0:3], fts_data[3:6]))
-        X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1))+self.k_ @ ((np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + np.array(posedot).reshape(6,1) # - K@x_cmd)
+        
+        #X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1))
+        X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1) - K@x_cmd.reshape(6,1))
+        #X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1) - K@(x_cmd-np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))
+        
+        #X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1))+self.k_ @ ((np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1)) + np.array(posedot).reshape(6,1) # - K@x_cmd)
         #X_dot_cmd = np.linalg.inv(B)@(fts_data.reshape(6,1)+self.k_ @ (np.concatenate((np.array([0,0,0]), T_instant[0:3, 3])).reshape(6,1)-x_cmd.reshape(6,1))) + np.array(posedot).reshape(6,1) 
         #print(f"==============admittance:{np.linalg.inv(B)@(fts_data.reshape(6,1)+K @ (np.array(self.se3ToVec(self.MatrixLog6(self.TransInv(T_actual)@T_instant)))).reshape(6,1))}")
         return X_dot_cmd

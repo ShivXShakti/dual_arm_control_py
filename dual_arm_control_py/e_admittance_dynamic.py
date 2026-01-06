@@ -435,7 +435,7 @@ class PositionCommander(Node):
         
             #############  TASK 1 ###################
             #------ Pre pose--------
-            fts_data = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+            fts_data = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
             if self.t_counter <= self.tc1: 
                 if self.t_counter<=1/self.sampling_frequency:
                     self.get_logger().info(f"Reaching pregrasp pose...")

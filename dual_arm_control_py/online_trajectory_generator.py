@@ -435,7 +435,7 @@ class TrajectoryGenerator():
 
         Example Inputs (3 Link Robot):
             thetalist = np.array([0.1, 0.1, 0.1])
-            g = np.array([0, 0, -9.8])
+            g = np.array([0, 0, -9.8]) 
             M01 = np.array([[1, 0, 0,        0],
                             [0, 1, 0,        0],
                             [0, 0, 1, 0.089159],

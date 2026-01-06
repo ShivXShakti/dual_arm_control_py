@@ -14,7 +14,7 @@ import numpy as np
 import time
 import csv
 
-class PositionCommander(Node): 
+class PositionCommander(Node):  
     def __init__(self):
         super().__init__('position_commander')
         self.do_not_modify()
@@ -435,7 +435,7 @@ class PositionCommander(Node):
         
             #############  TASK 1 ###################
             #------ Pre pose--------
-            fts_data = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+            fts_data = np.array([0.0, 0.0, -50.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
             if self.t_counter <= self.tc1: 
                 if self.t_counter<=1/self.sampling_frequency:
                     self.get_logger().info(f"Reaching pregrasp pose...")
@@ -445,7 +445,7 @@ class PositionCommander(Node):
                 if self.t_counter<=5:
                     joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_init_l,
                                     T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch="0", fts_data=np.array([0.0 for _ in range(12)]))
-                elif self.t_counter<=9:
+                elif self.t_counter<=8:
                     joints = self.both_arm_cmd(t_counter=self.t_counter, current_js=angle, traj_time=self.t1,  T_init_l=self.T_init_l, T_final_l=self.T_init_l,
                                         T_init_r=self.T_init_r, T_final_r=self.T_init_r, controller_switch="0", fts_data=fts_data)
                 elif self.t_counter<=13:
