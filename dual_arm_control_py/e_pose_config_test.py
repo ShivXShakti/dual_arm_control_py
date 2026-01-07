@@ -12,6 +12,8 @@ import gripper_msgs.msg
 import darm_msgs.msg
 from dualarm_custom_msgs.msg import ObjPoseArray, ObjPose
 
+from scipy.spatial.transform import Rotation as R
+
 import numpy as np
 import time
 import csv
@@ -70,7 +72,7 @@ class PositionCommander(Node):
         alpha = math.radians(alpha)
         beta  = math.radians(beta)
         gamma = math.radians(gamma)
-        T = euler_matrix(alpha, beta, gamma)  # roll, pitch, yaw
+        T = self.rot2Tm(x=x, y=y, z=z, a=alpha, b=beta, g=gamma) #euler_matrix(alpha, beta, gamma)  # roll, pitch, yaw
         T[0, 3] = x
         T[1, 3] = y
         T[2, 3] = z
@@ -177,6 +179,7 @@ class PositionCommander(Node):
     def pause_play(self, msg):
         self.pause_play_f = msg.data
           
+    
     def js_callback(self, msg):
         if self.use_fake_hardware:
             name_to_position = dict(zip(msg.name, msg.position))
@@ -400,6 +403,40 @@ class PositionCommander(Node):
             gripper_cmd_msg.command = grip_msg_list
             self.gripper_cmd_pub_.publish(gripper_cmd_msg)
             time.sleep(grasp_t)
+
+    def rot2Tm(self, x, y, z, a, b, g):
+        Rx = np.array([
+            [1, 0, 0],
+            [0, np.cos(a), -np.sin(a)],
+            [0, np.sin(a),  np.cos(a)]
+        ])
+
+        Ry = np.array([
+            [ np.cos(b), 0, np.sin(b)],
+            [0, 1, 0],
+            [-np.sin(b), 0, np.cos(b)]
+        ])
+
+        Rz = np.array([
+            [np.cos(g), -np.sin(g), 0],
+            [np.sin(g),  np.cos(g), 0],
+            [0, 0, 1]
+        ])
+
+        R = Rz @ Ry @ Rx
+
+        T = np.eye(4)
+        T[:3, :3] = R
+        T[:3, 3] = [x, y, z]
+        return T
+
+    def rot2Tscipy(self, x, y, z, alpha, beta, gamma):
+        T = np.eye(4)
+        T[:3, :3] = R.from_euler('xyz', [alpha, beta, gamma]).as_matrix()
+        T[:3, 3] = [x, y, z]
+        return T
+
+
 
     def timer_callback(self):
         if not self.joint_callback_status:
