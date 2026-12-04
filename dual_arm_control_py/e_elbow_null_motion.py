@@ -177,8 +177,8 @@ class PositionCommander(Node):
         
     def hardware_init(self):
         self.joint_names = [
-                'J1_left', 'J2_left', 'J3_left', 'J4_left', 'J5_left', 'J6_left', 'L_link7_to_flange',
-                'J1_right', 'J2_right', 'J3_right', 'J4_right', 'J5_right', 'J6_right', 'R_link7_to_flange',
+                'J1_left', 'J2_left', 'J3_left', 'J4_left', 'J5_left', 'J6_left', 'J7_left',
+                'J1_right', 'J2_right', 'J3_right', 'J4_right', 'J5_right', 'J6_right', 'J7_right',
                 'neck_joint', 'head_joint']
         self.gripper_joints = ["L_F1M1", "L_F1M2", "L_F1M3", "L_F1M4", "L_F2M1", "L_F2M2", "L_F2M3", "L_F2M4", "L_F3M1", "L_F3M2", "L_F3M3", "L_F3M4", 
                                 "R_F1M1", "R_F1M2", "R_F1M3", "R_F1M4", "R_F2M1", "R_F2M2", "R_F2M3", "R_F2M4", "R_F3M1", "R_F3M2", "R_F3M3", "R_F3M4"]
@@ -249,7 +249,7 @@ class PositionCommander(Node):
             bol = Float64MultiArray()
             bol.data = [beta_omega_lambda.reshape(6,1).squeeze()[i] for i in range(len(beta_omega_lambda))]
             self.blending_params_pub.publish(bol)
-            if self.torque_d_pub_f:
+            if self.torque_d_pub_f and not self.use_fake_hardware:
                 #print(f"ADJJ:{np.hstack((jl, jr))}, self.fts_status:{self.fts_status}")
                 tdmsg = Float64MultiArray()
                 tdl = jl@self.fts_status[0:6]
@@ -281,7 +281,7 @@ class PositionCommander(Node):
             self.get_logger().info(f"FTS Biasing done.")
     
     def both_arm_cmd(self, t_counter, traj_time, current_js, T_init_l, T_final_l, T_init_r, T_final_r, traj_type="screw", controller_switch='3', nullspace_motion='fullbody', fts_bias_f = False):
-        if fts_bias_f:
+        if fts_bias_f and not self.use_fake_hardware:
             self.fts_bias()
         joints = self.planner_obj.get_joints(t=t_counter, traj_time=traj_time,
                                                     theta=[current_js[0], current_js[1], current_js[2], current_js[3],
@@ -338,7 +338,7 @@ class PositionCommander(Node):
             langle = gripper_motor_angle
             rangle = [0.0]*12
             angles = np.concatenate((langle,rangle))
-            point.positions = [angles[i] for i in range(len(angles))]
+            point.positions = [float(angles[i]) for i in range(len(angles))]
             point.time_from_start.sec = 2
             traj.points.append(point)
             self.gripper_publisher_.publish(traj)
@@ -375,7 +375,7 @@ class PositionCommander(Node):
             rangle = gripper_motor_angle
             langle = [0.0]*12
             angles = np.concatenate((langle,rangle))
-            point.positions = [angles[i] for i in range(len(angles))]
+            point.positions = [float(angles[i]) for i in range(len(angles))]
             point.time_from_start.sec = 2
             traj.points.append(point)
             self.gripper_publisher_.publish(traj)
@@ -418,7 +418,7 @@ class PositionCommander(Node):
             langle = gripper_motor_angle_l
             rangle = gripper_motor_angle_r
             angles = np.concatenate((langle,rangle))
-            point.positions = [angles[i] for i in range(len(angles))]
+            point.positions = [float(angles[i]) for i in range(len(angles))]
             point.time_from_start.sec = 2
             traj.points.append(point)
             self.gripper_publisher_.publish(traj)

@@ -26,7 +26,7 @@ setup(
         'console_scripts': [
             'e_pick_place = dual_arm_control_py.e_pick_place:main', 
             'e_assembly = dual_arm_control_py.e_assembly:main', 
-            'e_assembly_null_motion = dual_arm_control_py.e_assembly_null_motion:main', 
+            'e_assembly_null_motion = dual_arm_control_py.e_elbow_null_motion:main', 
             'e_egg = dual_arm_control_py.e_egg:main', 
             'e_ellipse_motion = dual_arm_control_py.e_ellipse_motion:main', 
             'e_pause_unpause = dual_arm_control_py.e_pause_unpause:main',

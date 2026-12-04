@@ -165,8 +165,8 @@ class PositionCommander(Node):
         
     def hardware_init(self):
         self.joint_names = [
-                'J1_left', 'J2_left', 'J3_left', 'J4_left', 'J5_left', 'J6_left', 'L_link7_to_flange',
-                'J1_right', 'J2_right', 'J3_right', 'J4_right', 'J5_right', 'J6_right', 'R_link7_to_flange',
+                'J1_left', 'J2_left', 'J3_left', 'J4_left', 'J5_left', 'J6_left', 'J7_left',
+                'J1_right', 'J2_right', 'J3_right', 'J4_right', 'J5_right', 'J6_right', 'J7_right',
                 'neck_joint', 'head_joint']
         self.gripper_joints = ["L_F1M1", "L_F1M2", "L_F1M3", "L_F1M4", "L_F2M1", "L_F2M2", "L_F2M3", "L_F2M4", "L_F3M1", "L_F3M2", "L_F3M3", "L_F3M4", 
                                 "R_F1M1", "R_F1M2", "R_F1M3", "R_F1M4", "R_F2M1", "R_F2M2", "R_F2M3", "R_F2M4", "R_F3M1", "R_F3M2", "R_F3M3", "R_F3M4"]
@@ -284,7 +284,7 @@ class PositionCommander(Node):
             langle = gripper_motor_angle
             rangle = [0.0]*12
             angles = np.concatenate((langle,rangle))
-            point.positions = [angles[i] for i in range(len(angles))]
+            point.positions = [float(angles[i]) for i in range(len(angles))]
             point.time_from_start.sec = 2
             traj.points.append(point)
             self.gripper_publisher_.publish(traj)
@@ -321,7 +321,7 @@ class PositionCommander(Node):
             rangle = gripper_motor_angle
             langle = [0.0]*12
             angles = np.concatenate((langle,rangle))
-            point.positions = [angles[i] for i in range(len(angles))]
+            point.positions = [float(angles[i]) for i in range(len(angles))]
             point.time_from_start.sec = 2
             traj.points.append(point)
             self.gripper_publisher_.publish(traj)
@@ -364,7 +364,7 @@ class PositionCommander(Node):
             langle = gripper_motor_angle_l
             rangle = gripper_motor_angle_r
             angles = np.concatenate((langle,rangle))
-            point.positions = [angles[i] for i in range(len(angles))]
+            point.positions = [float(angles[i]) for i in range(len(angles))]
             point.time_from_start.sec = 2
             traj.points.append(point)
             self.gripper_publisher_.publish(traj)
